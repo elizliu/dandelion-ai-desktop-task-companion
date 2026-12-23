@@ -1,0 +1,186 @@
+
+*{box-sizing:border-box}
+body{margin:0;color:#191918;font:13px -apple-system,BlinkMacSystemFont,sans-serif;user-select:none}
+[hidden]{display:none!important}
+button,input,textarea,select{font:inherit;color:inherit;border:0;background:none;padding:0}
+button{cursor:pointer}
+button:hover{color:#315c84}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:1px solid #577290;outline-offset:1px}
+main{height:546px;display:grid;grid-template-columns:1.38fr 1fr;grid-template-rows:minmax(0,1fr) 35px 33px;gap:0 13px}
+#board{grid-column:1/3;grid-row:1;display:grid;grid-template-columns:minmax(0,1.38fr) minmax(0,1fr);gap:13px;min-height:0}
+#board>div{display:grid;grid-auto-rows:minmax(0,1fr);min-height:0}
+#board>div:first-child,#board>div:nth-child(2)>div,#quick,header,footer{background:white}
+#board #dates{display:block;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding-bottom:12px}
+#dates section{overflow:visible;flex:none}
+#dates section p{margin:0}
+#dates:focus-visible{outline:2px solid #66869b;outline-offset:-2px}
+#board>div:nth-child(2){gap:14px}
+#board>div>div{display:flex;flex-direction:column;padding:17px 19px 0;min-height:0}
+#board.single{grid-template-columns:1fr}
+#board.single>div:first-child{grid-template-rows:1fr}
+#board.single+footer{box-shadow:-15px 0 white}
+#board h2{font:400 19px -apple-system,sans-serif;margin:0 0 9px;display:flex;align-items:center;justify-content:space-between;letter-spacing:-.25px}
+#board h2 button{font-size:17px;color:#757575}
+section{overflow:auto;min-height:0;flex:1}
+article{display:flex;align-items:baseline;gap:8px;padding:4px 0}
+article div{min-width:0;flex:1}
+article div button{display:block;text-align:left;overflow-wrap:anywhere;line-height:1.35}
+article>button{font-size:11px;color:#656565}
+article>button:first-child{font-size:16px;line-height:1}
+article small{color:#737373;font-size:11px;overflow-wrap:anywhere}
+article .hot{color:#994129}
+section p{font-size:12px;color:#828282}
+#quick{grid-column:1;grid-row:2;display:flex;padding:0 19px;gap:8px}
+#quick input{min-width:0;flex:1}
+#quick #quickDate{flex:0 0 113px;font-size:12px;color:#536e83}
+#quick button{font-size:12px;min-width:40px;color:#315c84}#quick input{user-select:text}#board{overflow:hidden}#board h2 button{min-width:26px;min-height:24px}output{pointer-events:none}
+header{grid-column:1;grid-row:3;display:flex;align-items:center;padding:0 19px 6px;gap:15px}
+header>div{display:none}
+nav{display:flex;gap:16px;flex:1}
+nav button{font-size:12px;color:#696969}
+nav button.selected{color:#111;text-decoration:underline;text-underline-offset:4px}
+header>button{font-size:16px}
+footer{grid-column:2;grid-row:2/4;display:flex;flex-direction:column;justify-content:flex-end;color:#727272;padding:0 19px 13px;font-size:11px;gap:4px}
+#count{font-size:12px;color:#333}
+dialog{font-size:13px}dialog h2,dialog h3{font-weight:500}dialog p{font-size:12px}
+dialog input:not([type=checkbox]),dialog textarea,dialog select{margin-top:4px;display:block;width:100%;padding:6px;border:1px solid #ddd;background:white}
+dialog button{padding:6px 9px}.primary{background:#222;color:white}.pair{display:flex;gap:6px}.pair>*{flex:1;min-width:0}
+dialog{width:332px;border:1px solid #dbcaaa;border-radius:5px;background:white;color:inherit;padding:16px}dialog::backdrop{background:#18304144;border-radius:20px}label{display:block;margin:8px 0;font-size:12px}input[type=checkbox]{width:auto}p{line-height:1.35;margin:7px 0}output{position:absolute;bottom:20px;left:10px;background:#833;color:white;padding:8px;max-width:330px}
+#lion{position:relative;width:136px;height:132px;padding:0;background:none;touch-action:none;cursor:grab}i{position:absolute;inset:5px;background:url(cub.png) 0 0/300% 200%;transform-origin:50% 91%;animation:breathe 5s infinite ease-in-out}.bow i{background-position-y:100%}.awake i{background-position-x:100%}.wake i{background-position-x:50%;animation:stretch .72s ease-in-out}.bounce i{animation:jump .52s}.new i{animation:jump .38s 2}b{position:absolute;right:9px;bottom:7px;background:#904326;color:white;border-radius:20px;padding:3px 6px;font-size:11px}b:empty,.awake em,.quiet em{display:none}em{position:absolute;left:24px;top:22px;font:bold italic 19px Georgia;color:#8298aa;text-shadow:none;animation:zzz 9s infinite;opacity:0}
+@keyframes zzz{65%{opacity:0}74%{opacity:1}90%{opacity:0;transform:translate(9px,-19px)}}@keyframes breathe{50%{transform:scaleY(.974)}}@keyframes stretch{50%{transform:scale(1.05)}}@keyframes jump{50%{transform:translateY(-7px)}}@keyframes open{from{opacity:.5;transform:scale(.96)}}.quiet *{animation:none!important}@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+#fresh{position:absolute;right:10px;top:16px;width:10px;height:10px;border-radius:50%;background:#4487ad;border:2px solid #fff8e8}
+.sleep i{animation:settle .7s ease-out}
+@keyframes settle{from{transform:translateY(-5px)}65%{transform:scaleY(.95)}}
+
+#lion em{left:20px;top:30px;color:#8298aa;font:bold italic 14px Georgia;text-shadow:none;animation:dream 3.6s linear infinite}
+#lion em:nth-of-type(2){animation-delay:-1.2s}
+#lion em:nth-of-type(3){animation-delay:-2.4s}
+@keyframes dream{
+ 0%{opacity:0;transform:translate(0,4px) scale(.7)}
+ 14%{opacity:1}
+ 38%{transform:translate(12px,-8px) scale(.92)}
+ 68%{opacity:.96;transform:translate(8px,-20px) scale(1.1)}
+ 100%{opacity:0;transform:translate(24px,-30px) scale(1.3)}
+}
+#lion.wake i{animation:poses 2s steps(1,end) both,rise 2s ease-in-out both}
+#lion.sleep i{animation:poses 1.05s steps(1,end) reverse both,rise 1.05s ease-in-out reverse both}
+@keyframes poses{0%{background-position-x:0}16%{background-position-x:50%}71%,100%{background-position-x:100%}}
+@keyframes rise{
+ 0%{transform:translateY(0)}
+ 10%{transform:translateY(3px) rotate(-2deg)}
+ 23%{transform:translate(-4px,1px) rotate(-4deg)}
+ 40%{transform:translate(1px,3px) rotate(1deg)}
+ 52%{transform:translate(-1px,-4px) rotate(-3deg)}
+ 60%{transform:translate(1px,-2px) rotate(-1deg)}
+ 69%{transform:translateY(3px)}
+ 79%{transform:translateY(-6px) rotate(3deg)}
+ 91%{transform:translateY(1px) rotate(-1deg)}
+ 100%{transform:none}
+}
+.roar{position:absolute;opacity:0;left:111px;top:63px;width:12px;height:2px;background:#835524;border-radius:3px}
+.roar:before,.roar:after{content:"";position:absolute;left:0;width:10px;height:2px;background:inherit;border-radius:3px}
+.roar:before{transform:translateY(-7px) rotate(-32deg)}
+.roar:after{transform:translateY(7px) rotate(32deg)}
+.wake .roar{animation:roar 2s both}
+@keyframes roar{0%,39%{opacity:0;transform:translate(-4px,4px)}48%,56%{opacity:1}68%,100%{opacity:0;transform:translate(7px,-6px)}}
+@media(prefers-reduced-motion:reduce){#lion em{display:none}}
+body{color:#233f55}
+main{background:#c7dcea;border:1px solid #aec9dc;padding:7px;border-radius:9px;gap:0 11px}
+#board{gap:11px}
+#board>div:nth-child(2){gap:11px}
+#board>div:first-child,#board>div:nth-child(2)>div,#quick,header,footer{background:#fffdf6}
+#board h2{color:#1e4059;font:normal 21px Georgia,serif}
+#board h2 button,article>button,article small,footer,nav button,section p{color:#536e83}
+nav button.selected,#count{color:#193f5b}
+nav button.selected{text-decoration-color:#6ba0c6;text-decoration-thickness:2px}
+#board.single+footer{box-shadow:-12px 0 #fffdf6}
+article .hot{color:#a34726}
+#quick input::placeholder{color:#56778c}
+
+#lion i{clip-path:inset(2px 1px)}
+
+#editor{width:372px;max-height:510px;overflow:auto;border:1px solid #b4cbd8;border-radius:6px;background:#fffdf6;color:#233f55;padding:22px}
+#editor::backdrop{background:#16324540}
+.briefTop{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+#editor h2{font:23px Georgia;margin:0 0 10px;overflow-wrap:anywhere}
+#brief small{display:block;line-height:1.5;color:#526d81}
+#brief p{font-size:14px;white-space:pre-wrap;line-height:1.5;overflow-wrap:anywhere}
+#brief .resource,#change{display:block;color:#205675;text-decoration:underline;text-underline-offset:3px;padding:5px 0;overflow-wrap:anywhere;text-align:left}
+#brief .taskActions,#confirmDelete .taskActions{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:12px}
+#deleteTask{color:#993c2e;text-decoration:underline;text-underline-offset:3px;padding-left:0}
+#confirmDelete{background:#fffdf6;color:#233f55;border-color:#b4cbd8}
+#confirmDelete h2{font:21px Georgia;margin:0}
+#deleteText{font-size:14px;overflow-wrap:anywhere}
+#deleteNow{background:#913d33;color:white;border-radius:4px}
+#deleteError{color:#913d33}
+#editor .primary{background:#254c66;color:white}
+#edit label{margin:6px 0}
+
+#cub{position:absolute;inset:0;width:136px;height:132px;pointer-events:none}
+#lion:has(#cub:not([hidden])) i{display:none}
+#lion.bow.sleep em{animation-delay:1.2s}
+@keyframes breath{50%{transform:translateY(-1.3px)}}
+#lion.bow.bounce #cub,#lion.bow.new #cub{animation:jump .52s}
+article.finished div button{text-decoration:line-through;text-decoration-thickness:1px;color:#62747f}
+article.finished small{display:none}
+article.finished>button:first-child{color:#366d57;opacity:1;font-size:14px}
+#lion.bow .roar{animation:none;left:108px;top:85px}
+#lion.bow:has(#cub[data-frame="flow12"]) .roar{opacity:1}
+#view7 h3{font:600 14px/1.4 -apple-system,sans-serif;color:#284e6a;margin:17px 4px 4px;padding-bottom:5px;border-bottom:1px solid #aec6d6}
+#view7 h3:first-child{margin-top:3px}
+
+/* Mirror the artwork separately so the badge and Zs remain legible. */
+#lion.face-left :is(#cub,i){scale:-1 1}
+#lion.face-left .roar{left:auto;right:111px;scale:-1 1}
+#lion.face-left.bow .roar{right:108px}
+#lion.face-left em{left:91px;animation-name:dreamLeft}
+@keyframes dreamLeft{
+ 0%{opacity:0;transform:translate(0,4px) scale(.7)}
+ 14%{opacity:1}
+ 38%{transform:translate(-12px,-8px) scale(.92)}
+ 68%{opacity:.96;transform:translate(-8px,-20px) scale(1.1)}
+ 100%{opacity:0;transform:translate(-24px,-30px) scale(1.3)}
+}
+
+.briefTop h2{min-width:0;flex:1 1 auto}
+#brief #change{flex:0 0 auto;min-width:3em;white-space:nowrap;overflow-wrap:normal;text-align:right}
+
+#dot,#welcome,#prefs{max-height:490px;overflow:auto;background:#fffdf6;color:#1e4059}
+#dot button,#welcome button{margin:4px 2px}
+#dot p{overflow-wrap:anywhere}
+#dot button:disabled{opacity:.45}
+
+#notes{max-height:490px;overflow:auto;background:#fffdf6;color:#1e4059;width:400px}
+#events button{display:block;text-align:left;overflow-wrap:anywhere}
+#debriefs{color:#205675;font-size:11px;text-decoration:underline;padding:0}
+#notes label{display:block;margin:6px 0}
+#noteError{color:#8c3100}
+
+#prefs summary{cursor:pointer;color:#205675;margin:10px 0}
+#prefs #watchOn{background:#254c66;border-radius:4px}
+#watchStatus{font-weight:500}
+#excluded button{text-decoration:underline}
+
+#brief button.moveDone{opacity:1;white-space:nowrap;flex:none;color:#315c74;text-decoration:underline;text-underline-offset:2px;font-size:11px}
+#brief .taskActions{flex-wrap:wrap}
+
+/* 18px title line with a 4px row gutter above and below the hit target. */
+article:has(>.rowAction){align-items:flex-start}
+article:has(>.rowAction)>button:first-child{flex:0 0 16px;height:18px}
+article>button.rowAction{position:relative;flex:0 0 68px;height:26px;margin-block:-4px;font:15px/1 -apple-system,sans-serif;color:#56778c;border-radius:5px}
+article>button.rowAction:is(:hover,:focus-visible){color:#193f5b;background:#e7eff2}
+
+/* Keep the hit box and title width fixed. Only the contents move. */
+.rowAction span{position:absolute;inset-block:0;display:grid;place-items:center;pointer-events:none}
+.rowAction span:first-child{right:0;width:28px}
+.rowAction span:last-child{right:4px;width:42px;font-size:11px;white-space:nowrap;opacity:0;transform:translateX(3px)}
+.rowAction:is(:hover,:focus-visible) span:first-child{transform:translateX(-42px)}
+.rowAction:is(:hover,:focus-visible) span:last-child{opacity:1;transform:none}
+@media (prefers-reduced-motion:no-preference){
+ .rowAction span:first-child{transition:transform 150ms ease-out}
+ .rowAction span:last-child{transition:opacity 70ms ease-out,transform 70ms ease-out}
+ .rowAction:is(:hover,:focus-visible) span:last-child{transition-delay:85ms}
+}
+/* Let the assessment scrollbar occupy the panel gutter, outside the arrow hit box. */
+#view3{margin-right:-16px;padding-right:16px}

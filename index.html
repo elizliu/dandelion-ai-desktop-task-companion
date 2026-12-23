@@ -1,0 +1,81 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'"><title>DandeLion</title><link rel="stylesheet" href="style.css">
+<body><button id="lion" hidden aria-label="Toggle DandeLion"><i></i><canvas hidden id="cub" width="272" height="264"></canvas><b></b><span id="fresh" hidden></span><em aria-hidden="true">z</em><em aria-hidden="true">z</em><em aria-hidden="true">Z</em><span class="roar" aria-hidden="true"></span></button>
+<main hidden><header><nav></nav><button id="settings" aria-label="Settings">⚙</button><button id="close" aria-label="Close">×</button></header>
+
+<form id="quick"><input placeholder="+  Add a task" maxlength="200" required aria-label="New task"><input id="quickDate" aria-label="Due date for new task" title="Due date" type="date" required><button>Add</button></form>
+<div id="board"></div><footer><div id="count"></div><div><button id="debriefs">Debriefs</button> · <span id="connection">Local only</span></div></footer>
+<dialog id="editor"><div id="brief" hidden></div><form id="edit"><h2>Edit task</h2><p role="alert" id="editError" hidden></p>
+<label>Task<input name="title" required maxlength="200"></label>
+<label>Collection<select name="kind"></select></label>
+<div class="pair"><label>Due<input name="date" type="date"></label><label>Next action<input name="next" type="date"></label></div>
+<label>Snoozed until<input name="snooze" type="date"></label>
+<label><input type="checkbox" id="urgent"> Urgent<span id="urgentLocal" hidden> · on this Mac only</span></label><label>Notes / relevance / eligibility<textarea name="note" rows="2"></textarea></label>
+<label>Related links · one per line<textarea name="links" rows="2" placeholder="https://…"></textarea></label>
+<div class="pair"><button type="button" id="cancel">Cancel</button><button class="primary">Save changes</button></div></form></dialog>
+<dialog id="confirmDelete" aria-labelledby="deleteHeading" aria-describedby="deleteText deleteScope">
+<h2 id="deleteHeading">Delete task?</h2>
+<p id="deleteText"></p><p id="deleteScope"></p><p id="deleteError" role="alert"></p>
+<div class="taskActions"><button id="keepTask" autofocus>Cancel</button><button id="deleteNow">Delete task</button></div>
+</dialog>
+<dialog id="prefs"><h2>DandeLion settings</h2><button id="setup">Connect my Dot</button><p id="alertStatus"></p>
+<h3>Messages · on this Mac</h3>
+<p>Look for requests and your commitments in all iMessage and SMS chats, including groups. Starts with the last 48 hours and checks every 5 minutes while running. Stays on after restart. No message text or contacts go to Dot.</p>
+<p>Group requests need a name match or a reply to you. Some rich texts may be unreadable. Review suggestions before acting. Mac access may be required.</p>
+<label>Names people use for you in groups (optional)<input id="myNames" autocomplete="off" maxlength="180" placeholder="Separate names with commas"></label>
+<p id="watchStatus" role="status"></p>
+<button id="watchOn" class="primary">Monitor all chats</button>
+<button id="watchPause" hidden>Pause</button><button id="watchScan" hidden>Recheck 48 hours</button><button id="watchOff" hidden>Turn off</button>
+<div id="excluded"></div>
+<p id="watchPrivacy">Turning on all chats replaces selected chats. Names and settings stay on this Mac. Exclude a chat from a suggested task’s details. Turning off clears the settings and leaves existing tasks. Only a generic action you explicitly move can sync.</p>
+<details id="targeted"><summary>Instead, select direct chats for this session</summary>
+<p>Up to eight selected chats in this mode only. Checks up to 16 recent texts per chat.</p>
+<input id="alias" maxlength="30" placeholder="Optional nickname saved in task"><input id="contact" placeholder="Exact phone or email" autocomplete="off"><div id="chats"></div><p id="last"></p><p>Only a suggested action can be moved to Dot from task details. No names, message text or contacts are shared.</p>
+<button id="check">Add and check</button><button id="off">Stop selected chats</button></details><h3>Desktop and reminders</h3><label><input type="checkbox" id="bow"> Use the blue bow cub (off for scarf)</label>
+<label><input type="checkbox" id="quiet"> Quiet mode · pause motion and alerts</label>
+<label><input type="checkbox" id="login"> Open at login</label>
+<label>Reminder interval<select id="hours"><option value="0">Off</option><option value="2">Every 2 hours</option><option value="6">Every 6 hours</option><option value="24">Daily</option></select></label>
+<div class="pair"><label>From hour<input id="start" type="number" min="0" max="23"></label><label>Until hour<input id="end" type="number" min="1" max="24"></label></div>
+<button id="hide">Hide lion</button><button id="back" class="primary">Back</button>
+<p>Inspired by Aditi Rajvanshi’s bee-todo</p></dialog>
+<dialog id="welcome"><h2 tabindex="-1" autofocus>Welcome to DandeLion</h2><p>Your AI Desktop Task Companion</p>
+<p>Start with an empty list on this Mac. You can connect a private task store later in Settings. Messages and alerts start off.</p>
+<button id="begin" class="primary">Connect my Dot</button><button id="local">Use without Dot</button></dialog>
+<dialog id="dot"><h2>Connect my Dot</h2>
+<p id="dotStatus"></p><div id="conflicts"></div>
+<div id="configure"><div id="localBridge">
+<h3>Local bridge · connected Mac</h3>
+<p>Requires Dot access to your connected Mac and a compatible file exchange. Edits queue locally until your authorized bridge processes them. No desktop token is needed.</p>
+<textarea readonly rows="3" id="bridgePrompt">Help me set up DandeLion’s local Dot bridge v1 on my connected Mac. Follow the local bridge contract in DandeLion’s CONNECT.md. Confirm you can use my connected Mac and private store. Verify my account, then ask before creating any files or exporting private data. Use owner-only snapshot.json and ack.json in ~/Library/Application Support/DandeLion Desktop/bridge/. Start read-only. Do not send credentials or apply edits to my dashboard. Ask separately before enabling writeback.</textarea>
+<button id="copyBridge">Copy bridge prompt</button>
+<button id="testBridge">Test local files</button>
+<button id="connectBridge" disabled>Connect local bridge</button>
+</div>
+<h3>Private HTTPS store</h3>
+<p>Ask Dot to help you connect a private HTTPS store. A compatible adapter is required. This does not sign you into Dot.</p>
+<textarea readonly id="prompt" rows="4">Help me set up a private DandeLion v1 task store using the HTTPS contract in CONNECT.md. Use one store for my dashboard and scheduled sweeps. Confirm supported authorization, protect manual edits and closed tasks, and test in isolation. Give me an HTTPS endpoint and a secure way to issue a revocable per-user token. Never paste a secret into chat. Ask before changing production.</textarea>
+<button id="copy">Copy setup prompt</button>
+<label>Trusted private HTTPS endpoint<input type="url" id="endpoint" autocomplete="off"></label>
+<label>Store token<input type="password" id="token" autocomplete="off"></label>
+<p>Test reads the store. Connecting syncs new tasks and Dot edits. Existing local tasks and Messages stay on this Mac.</p>
+<button id="testDot">Test connection</button><button id="connect" disabled>Connect</button></div>
+<div id="connected"><button id="refresh">Sync now</button><button id="disconnect">Disconnect</button><p>Disconnect pauses the local bridge or removes the saved HTTPS token. Cached work stays here for reconnection to the same store.</p></div>
+<button id="finish">Back</button></dialog>
+<dialog id="notes"><h2>Private debriefs</h2>
+<p>Record only what you can confirm. Notes never create tasks or send messages.</p>
+<div id="events"></div><button id="newNote">+ Add debrief</button> <button id="closeNotes">Back</button>
+<form id="noteForm" hidden>
+<label>Event<input name="title" required maxlength="200"></label>
+<div class="pair"><label>Date<input name="date" required type="date"></label><label>Status<select name="status"><option value="pending">Pending</option><option value="completed">Completed</option><option value="skipped">Skipped</option></select></label></div>
+<label>People<input name="people" maxlength="5000"></label>
+<label>Note<textarea name="note" maxlength="5000"></textarea></label>
+<label>Takeaways<textarea name="takeaways" maxlength="5000"></textarea></label>
+<label>Commitments<textarea name="commitments" maxlength="5000"></textarea></label>
+<label>Uncertain details<textarea name="uncertainty" maxlength="5000"></textarea></label>
+<label><input type="checkbox" id="shared"> Sync with my connected private store</label>
+<label>Linked follow-ups<select multiple size="3" name="taskIds"></select></label>
+<p>Hold Command to select several tasks. Only tasks in the same store are available.</p>
+<label><input required type="checkbox" id="confirmed"> I confirm these details</label>
+<p id="noteError" role="alert"></p>
+<button class="primary">Save</button><button id="cancelNote" type="button">Cancel</button><button type="button" id="deleteNote">Delete</button>
+</form></dialog>
+<output hidden></output></main><script src="animation.js"></script><script src="brief.js"></script><script src="setup.js"></script><script src="notes.js"></script><script src="horizon.js"></script><script src="ui.js"></script></body></html>

@@ -1,0 +1,24 @@
+{
+  "name": "dandelion",
+  "productName": "DandeLion",
+  "version": "0.1.0",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test.js *.test.js",
+    "build": "node build.cjs",
+    "test:app": "node verify.cjs",
+    "test:ui": "node build.cjs --qa && node verify.cjs --qa"
+  },
+  "devDependencies": {
+    "@electron/fuses": "2.1.3",
+    "@electron/packager": "20.3.1",
+    "electron": "45.8.2"
+  },
+  "description": "Your AI Desktop Task Companion",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}
