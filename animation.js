@@ -331,7 +331,7 @@ const motion=(()=>{
   ['M0 0H65V52L47 61Q31 59 20 76H0Z',28,69,7,54,16,25,42,29]
  ]
  // The caught shaft crosses the body and the paws. Keep those painted
- // overlaps and shade the tip in place, following her mouth as she turns.
+ // overlaps and shade the tip in place, following the lion’s mouth as it turns.
  const caught=[
   [32,53,-1.1],[30,55,-1.1],[48,62,.3],[49,67,.2],
   [101,72,.25],[97,73,.23],[96,73,.3],[97,73,.28],

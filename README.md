@@ -2,7 +2,7 @@
 
 # DandeLion — Your AI Desktop Task Companion
 
-**A small lion for the things you said you’d do.** Click her to see what needs attention. Click again and she curls up while you work.
+**A small lion for the things you said you’d do.** Click the lion to see what needs attention. Click again and the companion curls up while you work.
 
 A deadline and the day you need to start are often different. Give an essay a due date and a next action. It can appear in this week’s plans and in Assessments, with one checkbox shared across both. Snoozing changes when you’ll see it again and keeps the deadline intact.
 
@@ -37,7 +37,7 @@ Dot is the AI assistant you use in your own account. DandeLion reads a private t
 3. Return to the lion, choose **Test local files**, and compare those details. If they match, choose **Connect local bridge**. If the test fails, [check the setup guide](CONNECT.md#first-connection-on-a-mac) and retry. A trusted private HTTPS adapter is available under **Advanced**.
 4. **Local bridge connected** means the app read the files. Choose **View tasks**. Ask Dot for a fictional update and check it under **Settings → Dot settings → Sync now**. Verify writeback separately before relying on it. This beta has been tested with a synthetic bridge. A live connection to another Dot account has not been verified.
 
-Drag the lion to a convenient spot. The ♌︎ menu can reset her position, show the list or quit the app. Closing the list leaves the companion running.
+Drag the lion to a convenient spot. The ♌︎ menu can reset the lion’s position, show the list or quit the app. Closing the list leaves the companion running.
 
 <details>
 <summary>First launch and longer-term planning</summary>
@@ -52,7 +52,7 @@ Screenshots use fictional tasks in a temporary profile. These examples are not l
 
 ## What changed in 0.2.0
 
-- Across all seven wake animations, the lion’s tail now follows her movements and her pale whiskers tilt with her head.
+- Across all seven wake animations, the lion’s tail follows its movements, and its pale whiskers tilt with its head.
 
 - First use now requires pairing. A previous local-only welcome choice won’t unlock the app. Older local tasks and notes stay on this Mac and reappear after pairing. The Settings footer was removed. Attribution remains in this README and [CREDITS.md](CREDITS.md).
 - A previously paired profile keeps its cached list offline. New tasks and edits to shared records queue on this Mac. The app retries while running and connected. **Settings → Dot settings → Sync now** retries immediately. Check pending counts and conflicts before deleting any local files.
