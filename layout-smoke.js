@@ -31,7 +31,7 @@ module.exports=async(panel,ui,wait)=>{
   assert(await ui("$('#view2').getBoundingClientRect().bottom<=$('#dates').getBoundingClientRect().bottom && $('#view0').getBoundingClientRect().bottom<$('#view1').getBoundingClientRect().top"))
   assert.deepEqual(await geometry(),before)
   assert(await ui("render({...state,tasks:[]});$('#dates').scrollHeight===$('#dates').clientHeight && $('#view0').offsetHeight<40 && $('#view2').getBoundingClientRect().bottom<$('#dates').getBoundingClientRect().bottom"))
-  await ui("render(originalBoard);desk.call('edit',{title:'Local delete test',kind:0,status:'open'})")
+  await ui("render(originalBoard)")
   await ui("[...document.querySelectorAll('#view0 article div button')].find(b=>b.textContent==='Local delete test').click();$('#deleteTask').focus()")
   await key('Enter',13)
   assert.deepEqual(await ui("[$('#confirmDelete').open,document.activeElement.id]"),[true,'keepTask'],'safe default')

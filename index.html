@@ -3,7 +3,7 @@
 <main hidden><header><nav></nav><button id="settings" aria-label="Settings">⚙</button><button id="close" aria-label="Close">×</button></header>
 
 <form id="quick"><input placeholder="+  Add a task" maxlength="200" required aria-label="New task"><input id="quickDate" aria-label="Due date for new task" title="Due date" type="date" required><button>Add</button></form>
-<div id="board"></div><footer><div id="count"></div><div><button id="debriefs">Debriefs</button> · <span id="connection">Local only</span></div></footer>
+<div id="board"></div><footer><div id="count"></div><div><button id="debriefs">Debriefs</button> · <span id="connection">Pairing required</span></div></footer>
 <dialog id="editor"><div id="brief" hidden></div><form id="edit"><h2>Edit task</h2><p role="alert" id="editError" hidden></p>
 <label>Task<input name="title" required maxlength="200"></label>
 <label>Collection<select name="kind"></select></label>
@@ -36,29 +36,47 @@
 <label>Reminder interval<select id="hours"><option value="0">Off</option><option value="2">Every 2 hours</option><option value="6">Every 6 hours</option><option value="24">Daily</option></select></label>
 <div class="pair"><label>From hour<input id="start" type="number" min="0" max="23"></label><label>Until hour<input id="end" type="number" min="1" max="24"></label></div>
 <button id="hide">Hide lion</button><button id="back" class="primary">Back</button>
-<p>Inspired by Aditi Rajvanshi’s bee-todo</p></dialog>
-<dialog id="welcome"><h2 tabindex="-1" autofocus>Welcome to DandeLion</h2><p>Your AI Desktop Task Companion</p>
-<p>Start with an empty list on this Mac. You can connect a private task store later in Settings. Messages and alerts start off.</p>
-<button id="begin" class="primary">Connect my Dot</button><button id="local">Use without Dot</button></dialog>
-<dialog id="dot"><h2>Connect my Dot</h2>
-<p id="dotStatus"></p><div id="conflicts"></div>
-<div id="configure"><div id="localBridge">
-<h3>Local bridge · connected Mac</h3>
-<p>Requires Dot access to your connected Mac and a compatible file exchange. Edits queue locally until your authorized bridge processes them. No desktop token is needed.</p>
-<textarea readonly rows="3" id="bridgePrompt">Help me set up DandeLion’s local Dot bridge v1 on my connected Mac. Follow the local bridge contract in DandeLion’s CONNECT.md. Confirm you can use my connected Mac and private store. Verify my account, then ask before creating any files or exporting private data. Use owner-only snapshot.json and ack.json in ~/Library/Application Support/DandeLion Desktop/bridge/. Start read-only. Do not send credentials or apply edits to my dashboard. Ask separately before enabling writeback.</textarea>
-<button id="copyBridge">Copy bridge prompt</button>
-<button id="testBridge">Test local files</button>
-<button id="connectBridge" disabled>Connect local bridge</button>
+</dialog>
+<dialog id="welcome" aria-labelledby="welcomeTitle">
+<h2 id="welcomeTitle" tabindex="-1" autofocus>Welcome to DandeLion</h2>
+<p>First, connect a private task list managed by Dot, your AI assistant. You’ll need your own Dot chat and a way for Dot to exchange files with this Mac.</p>
+<details><summary>What if I don’t have that?</summary><p>You can also use a compatible private HTTPS store. This beta requires one of these connections. It doesn’t include a Dot account or a sign-in service.</p></details>
+<button id="begin" class="primary">Connect my Dot</button></dialog>
+<dialog id="dot" aria-labelledby="dotTitle"><h2 id="dotTitle" tabindex="-1" autofocus>Connect my Dot</h2>
+<p id="dotStatus" role="status"></p><div id="conflicts"></div>
+<div id="configure">
+<p id="resumeHint" hidden>Your tasks are saved on this Mac. Reconnect to the same store to resume queued edits.</p>
+<div id="localBridge">
+<ol>
+<li><strong>Copy the setup request</strong>
+<div><button class="primary" id="copyBridge">Copy prompt</button><span id="copyHint" role="status"></span></div>
+<details><summary>Read the prompt</summary>
+<textarea readonly rows="5" aria-label="Local bridge prompt" id="bridgePrompt">Help me connect DandeLion to my own private task list. First check whether you can securely access my connected Mac and maintain a compatible private store for me. If not, stop and explain what access or connector is missing. Do not simulate a connection, ask for secrets, or use a shared account.
+
+Follow DandeLion’s CONNECT.md, Route A. Ask me to attach that file from the project folder if you need it. Confirm which private store I want and ask before creating files. Start read-only with an empty or fictional test in that store. Never replace existing data or omit existing records. Ask separately before importing personal data, scheduling updates or enabling writes.
+
+Use ~/Library/Application Support/DandeLion Desktop/bridge/ (owner only, 0700). Atomically publish matching owner-only files (0600), snapshot.json first and ack.json last. For a new empty store use {"version":1,"store":"&lt;stable random UUID&gt;","sequence":1,"updated":"&lt;current UTC ISO timestamp with milliseconds&gt;","tasks":[],"debriefs":[]} and {"version":1,"store":"&lt;same UUID&gt;","sequence":1,"receipts":[]}. For an existing bridge preserve the store ID, advance the sequence and preserve receipts. Do not modify outbox.json or the app profile.
+
+Tell me the store ID, total record count and update time after verifying the files. Explain whether ongoing refresh and writeback are available. After pairing, help me verify one fictional update from the store in DandeLion. Only after separate approval, test one fictional edit back to the store and verify its receipt.</textarea></details></li>
+<li><strong>Open your own Dot chat</strong><p>Paste with ⌘V and send. Approve the private file exchange (bridge) if you’re comfortable. Wait for the store ID and record count.</p></li>
+<li><strong id="checkHeading">Return to DandeLion</strong><p>Click the lion if the panel closed. Test the files on this Mac, then compare the result with Dot’s reply.</p>
+<button id="testBridge" class="action">Test local files</button>
+<div id="bridgeResult" class="result" hidden><p role="status"></p><button class="primary" id="connectBridge" disabled>Connect local bridge</button></div><button id="restartGuide" type="button">Back to instructions</button></li>
+</ol>
+<details><summary>Dot can’t reach this Mac?</summary><p>Ask Dot whether your account supports private Mac file access. If asked for the guide, attach CONNECT.md from the project folder. Never send a token or password in chat. If no connector is available, setup must wait.</p></details>
 </div>
-<h3>Private HTTPS store</h3>
-<p>Ask Dot to help you connect a private HTTPS store. A compatible adapter is required. This does not sign you into Dot.</p>
-<textarea readonly id="prompt" rows="4">Help me set up a private DandeLion v1 task store using the HTTPS contract in CONNECT.md. Use one store for my dashboard and scheduled sweeps. Confirm supported authorization, protect manual edits and closed tasks, and test in isolation. Give me an HTTPS endpoint and a secure way to issue a revocable per-user token. Never paste a secret into chat. Ask before changing production.</textarea>
-<button id="copy">Copy setup prompt</button>
+<details id="advanced"><summary>Advanced · Private HTTPS store</summary>
+<p>Use a trusted adapter that Dot can access. A dashboard link won’t work. Paste the prompt in your Dot chat and attach CONNECT.md from the project folder.</p>
+<textarea readonly aria-label="HTTPS setup prompt" id="prompt" rows="3">Help me connect a private DandeLion task store using CONNECT.md Route B. Confirm supported access and the store ID. Test first with fictional data. Give me the trusted HTTPS endpoint and a secure way to obtain a scoped, revocable token outside chat. Never request secrets in chat. Ask before creating a store, importing data or enabling writes.</textarea>
+<button id="copy">Copy HTTPS prompt</button>
 <label>Trusted private HTTPS endpoint<input type="url" id="endpoint" autocomplete="off"></label>
-<label>Store token<input type="password" id="token" autocomplete="off"></label>
-<p>Test reads the store. Connecting syncs new tasks and Dot edits. Existing local tasks and Messages stay on this Mac.</p>
-<button id="testDot">Test connection</button><button id="connect" disabled>Connect</button></div>
-<div id="connected"><button id="refresh">Sync now</button><button id="disconnect">Disconnect</button><p>Disconnect pauses the local bridge or removes the saved HTTPS token. Cached work stays here for reconnection to the same store.</p></div>
+<label>Store token · enter only here<input type="password" id="token" autocomplete="off"></label>
+<p>Test reads the store. Connecting enables sync for shared tasks and queued changes.</p>
+<button class="action" id="testDot">Test connection</button><div id="httpsResult" class="result" hidden><p role="status"></p><button class="primary" id="connect" disabled>Connect</button></div></details></div>
+<div id="connected" hidden><p id="syncHelp"></p>
+<button class="primary" id="refresh">Sync now</button>
+<details><summary>How do I know Dot is syncing?</summary><p>Ask Dot to add a fictional task to the same store and refresh the bridge if used. Choose Sync now and look for the task. Only after approving writes, edit it here. Confirm the change with Dot and check that nothing is pending.</p></details>
+<details><summary>Disconnect this Mac</summary><p>Disconnect pauses the bridge or removes the saved HTTPS token. Your list stays available offline. Edits wait until you reconnect to the same store.</p><button id="disconnect">Disconnect</button></details></div>
 <button id="finish">Back</button></dialog>
 <dialog id="notes"><h2>Private debriefs</h2>
 <p>Record only what you can confirm. Notes never create tasks or send messages.</p>

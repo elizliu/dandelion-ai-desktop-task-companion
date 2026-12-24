@@ -26,7 +26,7 @@ async function harness(){
  const fake={
   electron:{app,screen,powerMonitor,BrowserWindow,ipcMain:{handle(){}}},
   fs:{existsSync:()=>false,mkdtempSync:()=>'/synthetic',writeFileSync(){stats.writes++},renameSync(){}},
-  './connection':()=>({records:()=>[],notes:()=>[],snapshot:()=>({}),action:async()=>{}}),'./conversations':{list:()=>({view:()=>[]})},
+  './connection':()=>({paired:()=>false,active:()=>false,records:()=>[],notes:()=>[],snapshot:()=>({}),action:async()=>{}}),'./conversations':{list:()=>({view:()=>[]})},
   './watch':{watch:()=>({state:()=>({}),start(){},stop(){stats.stops++}})},
   './smoke':(pet,panel,qa,place)=>Object.assign(handlers,{qa,place})
  }

@@ -1,17 +1,25 @@
 # Connect your own Dot
 
-DandeLion works offline with **Use without Dot**. To connect later, choose **Settings → Connect my Dot**. This is a bring-your-own-store interface. There is no bundled Dot sign-in, cloud service, scheduled job or shared database. A web dashboard URL on its own will not work.
+Dot is the AI assistant you talk to in your own account. DandeLion needs a private task list that your Dot can maintain. There is no bundled Dot account, sign-in screen, scheduled job or shared database. A dashboard link alone won’t work.
 
-## Start with your account
+## First connection on a Mac
 
-1. Choose one private task store you control. Ask your Dot which authorized tools can read it and whether they can run on your connected Mac. If these capabilities are unavailable, stay in local mode.
-2. Pick one route below. Copy the corresponding prompt from Settings and give Dot this guide. Never paste a token, cookie or key into chat.
-3. Test with a new, empty store first. Check the reported store and count before connecting. Try adding and completing a fictional task, disconnecting, reconnecting and resolving a conflicting edit. Approve real imports and write access separately.
-4. Use **Sync now** to retry. Check pending changes and conflicts before disconnecting. A sign-in or server error does not turn a pending edit into a successful write.
+1. Open DandeLion and choose **Connect my Dot → Copy prompt**. If you see **Press ⌘C to copy**, press those keys while the prompt is selected.
+2. Switch to your own Dot chat, paste with **⌘V**, and send. If asked for the guide, attach this file from the project folder. Never send your app data folder, messages, passwords, cookies or tokens.
+3. Ask Dot to confirm it can exchange private files with this Mac. Pick the private store you control. Start read-only with fictional data. Approve file creation separately. If Dot cannot access this Mac, you need a trusted connector or the [advanced HTTPS route](#route-b--your-private-https-adapter). If neither exists, setup must wait.
+4. Wait for Dot to confirm both files are ready and give you the **store ID**, total record count (including closed records and debriefs) and time. Return to DandeLion. Click the lion if the panel closed.
+5. Choose **Test local files**. Compare the ID, count and time. If they differ, choose **Back to instructions** and have Dot check the store. Only choose **Connect local bridge** when the details match. This profile will stay bound to that store.
+6. Look for **Local bridge connected** and choose **View tasks**. This confirms a local read. To check the full connection, ask Dot to add a fictional task in your test store and publish a fresh pair. Choose **Settings → Dot settings → Sync now** and verify that task appears. Only after approving writeback, edit it here and have Dot confirm the change in the store. Check that the pending count clears. Agree separately on how often the connector will run.
 
-> Help me connect DandeLion to my own private task store using CONNECT.md. Check what my account supports first. Keep existing tasks, overrides and tombstones. Test with synthetic data. Ask before creating files, importing data or enabling writes. Do not ask for secrets in chat. If an adapter is missing, explain what I need to host or authorize.
+### If setup stops
 
-**Data boundary.** Existing local tasks stay local. New tasks created while connected and edits to shared tasks enter that store's queue. A new debrief is local unless you select sharing. Only an eligible generic Messages suggestion that you explicitly confirm can move to the shared store. Never sync the app profile, message database or logs. Disconnect removes the saved HTTPS token or pauses the file outbox. The private cache and pending work remain bound to that store. Revoke credentials at the issuer as well. Switching accounts in one profile is unsupported.
+- **Bridge offline** — Ask Dot to check the path, ownership, permissions, matching files and sequence in Route A. Choose **Try again**. If files changed between testing and confirmation, repeat the comparison.
+- **Stale or pending** — The latest files are over 15 minutes old or edits are waiting for the connector. Ask Dot to refresh the pair and check write access. Use **Sync now** to read it. Repeated testing cannot start a missing connector.
+- **Disconnected** — Open **Settings → Connect my Dot**. Test and confirm the same store using the same method. Keep the cache and queue intact. Resolve conflicts before disconnecting. Never delete files to force a connection.
+
+**Offline and upgrades.** A successful previous sync lets you reopen the cached list without a network connection. The desktop checks an active connection about once per minute while awake. Disconnected edits wait on the Mac until you use **Settings → Connect my Dot** to test and confirm the same bridge or HTTPS endpoint and store. If a test fails, check permissions, credentials and store identity. Keep the existing cache and outbox intact. Older local-only profiles must pair before access. Their existing records are preserved.
+
+**Data boundary.** Existing local tasks stay local. New tasks created after pairing and edits to shared tasks enter that store's queue. A new debrief is local unless you select sharing. Only an eligible generic Messages suggestion that you explicitly confirm can move to the shared store. Never sync the app profile, message database or logs. Disconnect removes the saved HTTPS token or pauses the file outbox. The private cache and pending work remain bound to that store. Revoke credentials at the issuer as well. Switching accounts in one profile is unsupported.
 
 ## Route A · Connected Mac
 
@@ -19,7 +27,7 @@ Use this if Dot has an authorized way to read and write private files on your Ma
 
 * Have the connector create `~/Library/Application Support/DandeLion Desktop/bridge/` under your account, mode `0700`. Use regular, single-link files owned by you, mode `0600`. No symlinks or shared folders. Paths are relative to the current Mac user.
 * Write a matched `snapshot.json` and `ack.json`. Each file must be at most 8 MiB. Write temporary files in that directory, flush them, then rename atomically. Publish snapshot first, acknowledgement last. A mismatched pair pauses import. Recover an interrupted pair from a verified checkpoint.
-* In Settings choose **Test local files**, verify the store and count, then **Connect local bridge**. The desktop owns `outbox.json`. An outbound queue alone does not deliver edits. Set a cadence for your own connector. Cloud jobs can keep running while your Mac sleeps. File exchange waits for the Mac and connector.
+* In **Connect my Dot** choose **Test local files**, verify the store and count, then **Connect local bridge**. The desktop owns `outbox.json`. An outbound queue alone does not deliver edits. Set a cadence for your own connector. Cloud jobs can keep running while your Mac sleeps. File exchange waits for the Mac and connector.
 
 ### Version 1 file contract
 
@@ -42,9 +50,9 @@ The app publishes `{version,store,sequence,active,operations}`. Each operation i
 
 ## Route B · Your private HTTPS adapter
 
-Use a service you trust and administer. It needs authenticated GET and PUT on one HTTPS URL without user info, query parameters, fragments or redirects. Use a scoped, revocable token issued only to that store owner, delivered privately. The client uses a Bearer header and macOS-backed Electron safe storage. Enter the token only in Settings. Use **Test connection** before **Connect**. See [store.test.js](store.test.js) for a synthetic loopback fixture.
+Use a service you trust and administer. It needs authenticated GET and PUT on one HTTPS URL without user info, query parameters, fragments or redirects. Use a scoped, revocable token issued only to that store owner, delivered privately. The client uses a Bearer header and macOS-backed Electron safe storage. Enter the token only in the app’s **Store token** field. Check the endpoint with your provider before testing. Use **Test connection** before **Connect**. See [store.test.js](store.test.js) for a synthetic loopback fixture.
 
-* GET returns `{version:1,store,tasks,debriefs}`. Store is a stable nonempty string. Tasks and debriefs are complete arrays. Omit debriefs only if unsupported.
+* GET returns `{version:1,store,tasks,debriefs}`. Use a stable opaque store identifier of 1–200 printable characters. Never use a credential as an identifier. Tasks and debriefs are complete arrays. Omit debriefs only if unsupported.
 * PUT accepts `{store,task}` or `{store,debrief}`. Require the quoted numeric revision in `If-Match` (zero for creation) and a unique `Idempotency-Key`. Validate ownership on every read and write. Reject mismatched stores, revisions and cross-owner access. Persist the mutation and replay result atomically. Return the same envelope with an increased record revision. Use 409 or 412 for conflicts. The desktop reads again after success.
 * Keep one source of truth. If Dot runs scheduled extraction, it must write to that same store, preserving explicit overrides, snoozes and tombstones. This app does not run cloud extraction.
 

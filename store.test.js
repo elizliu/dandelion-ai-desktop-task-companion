@@ -107,3 +107,80 @@ test('debrief confirmation, separate wire format, stable links, edits, deletion 
  assert(!JSON.stringify(state).includes('Synthetic workshop'))
  assert.equal(state.base.filter(t=>!t.type).length,1)
 })
+
+test('required HTTPS pairing validates again, protects legacy tasks and survives offline restart',async()=>{
+ const account={endpoint:'https://fixture.invalid/v1',token:crypto.randomUUID()}
+ const state={started:true,tasks:[sample()]}
+ const storage={isEncryptionAvailable:()=>true,encryptString:()=>Buffer.from('sealed'),decryptString:()=>account.token}
+ let store='alpha',online=false,failSave=false,writes=0,saved
+ const tasks=[]
+ const request=async(_,options)=>{
+  assert.equal(options.headers.Authorization,'Bearer '+account.token)
+  if(!online)return new Response('',{status:401})
+  if(options.method==='PUT'){
+   writes++
+   tasks.push({...JSON.parse(options.body).task,rev:1})
+  }
+  return Response.json({version:1,store,tasks})
+ }
+ const open=s=>require('./connection')(s,()=>{
+  if(failSave)throw Error('write failed')
+  saved=structuredClone(s)
+ },()=>{},storage,null,request)
+ const app=open(state)
+ assert(!app.paired())
+ await app.action('test',account);await app.action('connect',account)
+ assert(!app.paired()&&!state.dot)
+ online=true
+ assert(await app.action('test',account))
+ assert(!app.paired()&&!state.dot)
+ store='another'
+ await app.action('connect',account)
+ assert(!app.paired()&&!state.dot)
+ store='alpha';failSave=true
+ await app.action('test',account);await app.action('connect',account)
+ assert(!app.paired()&&!state.dot)
+ failSave=false
+ await app.action('test',account);await app.action('connect',account)
+ assert(app.paired()&&app.active())
+ assert(!JSON.stringify(saved).includes(account.token))
+ assert.equal(writes,0)
+ online=false
+ app.edit({title:'Offline test',kind:0,status:'open'})
+ await app.action('refresh')
+ assert.equal(app.snapshot().pending,1)
+ assert.equal(app.records().length,2)
+ await app.action('disconnect')
+ const reopened=open(structuredClone(saved))
+ assert(reopened.paired()&&!reopened.active())
+ reopened.edit({...reopened.records().find(t=>t.cloud),title:'Edit after restart'})
+ assert.equal(reopened.snapshot().pending,1)
+ online=true;store='another'
+ await reopened.action('test',account);await reopened.action('connect',account)
+ assert(!reopened.active()&&!writes)
+ store='alpha'
+ await reopened.action('test',account);await reopened.action('connect',account)
+ assert(reopened.active())
+ assert.equal(writes,1);assert.equal(tasks[0].title,'Edit after restart')
+ assert.equal(reopened.snapshot().pending,0)
+ assert.deepEqual(saved.tasks,state.tasks)
+})
+test('a changed or invalid bridge pair cannot unlock setup or replace existing data',async t=>{
+ const fs=require('node:fs'),path=require('node:path')
+ const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'pair-'))
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}))
+ const files=require('./bridge').files(root)
+ const state={tasks:[sample()]},original=structuredClone(state)
+ const app=require('./connection')(state,()=>{},()=>{},{},root)
+ const pair={version:1,store:crypto.randomUUID(),sequence:1}
+ const snapshot={...pair,updated:new Date().toISOString(),tasks:[],debriefs:[]}
+ files.write('snapshot',snapshot)
+ await app.action('testBridge')
+ assert(!app.paired())
+ files.write('ack',{...pair,receipts:[]})
+ assert(await app.action('testBridge'))
+ files.write('snapshot',{...snapshot,tasks:[sample()]})
+ await app.action('connectBridge')
+ assert.deepEqual(state,original);assert(!app.paired())
+ assert(!fs.existsSync(path.join(root,'outbox.json')))
+})

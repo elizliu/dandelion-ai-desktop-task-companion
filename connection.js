@@ -1,14 +1,22 @@
 const {client,engine,project}=require('./store')
 
 const m=require('./model')
-module.exports=function(s,save,update,safeStorage=require('electron').safeStorage,bridgePath){
+module.exports=function(s,save,update,safeStorage=require('electron').safeStorage,bridgePath,request){
  const bridge=require('./bridge')
  const io=()=>bridge.files(bridgePath||require('node:path').join(require('electron').app.getPath('userData'),'bridge'))
  const local=()=>s.dot?.mode==='bridge'
  let busy=false,status='',tested,testing=0
- const active=()=>local()?!!s.dot.enabled:!!s.dot?.secret
+ // A persisted successful read also identifies existing 0.1.0 pairings.
+ // Neither an old welcome flag nor a saved credential is proof of a read.
+ const paired=()=>!!(s.dot?.store&&Array.isArray(s.dot.base)&&Number.isFinite(Date.parse(s.dot.last)))
+ const active=()=>paired()&&(local()?!!s.dot.enabled:!!s.dot.secret)
+ function install(next){
+  const old=s.dot,started=s.started
+  s.dot=next;s.started=true
+  try{save()}catch(e){s.dot=old;s.started=started;throw e}
+ }
  function cloudRecords(){
-  if(!active())return []
+  if(!paired())return []
   const d=s.dot
   const pending=d.pending.filter(e=>!d.conflicts.includes(e.local.id)&&!d.held?.includes(e.local.id)).map(e=>e.local)
   const tasks=[...pending,...d.base.filter(t=>!pending.some(p=>p.id===t.id))]
@@ -21,7 +29,7 @@ module.exports=function(s,save,update,safeStorage=require('electron').safeStorag
   return [...(s.notes||[]),...cloudRecords().filter(t=>t.type==='debrief').map(n=>({...n,cloud:true}))].filter(n=>n.status!=='deleted')
  }
  function note({cloud,record}){
-  if(cloud&&(!active()||s.dot.conflicts.includes(record.id)||s.dot.held?.includes(record.id)))throw Error('Store unavailable')
+  if(cloud&&(!paired()||s.dot.conflicts.includes(record.id)||s.dot.held?.includes(record.id)))throw Error('Store unavailable')
   const old=notes().find(n=>n.id===record.id&&!!n.cloud===cloud)
   const ids=records().filter(t=>!!t.cloud===cloud).map(t=>cloud?t.id.slice(4):t.id)
   const next=require('./debrief').change(old,record,ids)
@@ -34,7 +42,7 @@ module.exports=function(s,save,update,safeStorage=require('electron').safeStorag
  }
  function snapshot(){
   const d=s.dot
-  return {bridge:local(),connected:active(),busy,status:status||(active()?'Checking':'Local only'),last:d?.last,pending:d?.pending.length||0,
+  return {bridge:local(),connected:active(),busy,status:status||(active()?'Checking':paired()?'Disconnected · cached':'Pairing required'),last:d?.last,pending:d?.pending.length||0,
    conflicts:active()?d.pending.filter(x=>d.conflicts.includes(x.local.id)).map(x=>({id:x.local.id,title:x.local.title,note:x.local.note,date:x.local.date,status:x.local.status})):[]}
  }
  function share(id,rev){
@@ -51,7 +59,7 @@ module.exports=function(s,save,update,safeStorage=require('electron').safeStorag
  }
  function edit(t){
   const d=s.dot,id=t.id?.slice(4)
-  if(!active()||d.conflicts.includes(id)||d.held?.includes(id))throw Error('Check Dot settings before editing')
+  if(!paired()||d.conflicts.includes(id)||d.held?.includes(id))throw Error('Check Dot settings before editing')
   const old=records().find(x=>x.id===t.id)
   if(t.id&&(!old?.cloud||old.updated!==t.updated))throw Error('Reopen the latest version')
   const record=m.apply(old?[old]:[],{...t,manual:true})[0]
@@ -88,23 +96,38 @@ module.exports=function(s,save,update,safeStorage=require('electron').safeStorag
     tested=null
     const result=bridge.inspect(io(),s.dot)
     tested={bridge:true,store:result.store,hash:result.hash}
-    status='Bridge · '+result.store+' · '+result.records.size+' records · '+new Date(result.last).toLocaleString()
+    status='Store ID\n'+result.store+'\n'+result.records.size+' records · '+new Date(result.last).toLocaleString()
     return true
    }
    if(mode==='connectBridge'){
     if(active()||!tested?.bridge)return
     const result=bridge.inspect(io(),s.dot)
     if(result.hash!==tested.hash||result.store!==tested.store)throw Error('Retest local files')
-    s.dot={base:[],pending:[],conflicts:[],sequence:0,...s.dot,store:result.store,mode:'bridge',enabled:true}
-    tested=null;save()
+    const initial=!paired(),files=io()
+    if(initial){
+     try{files.read('outbox');throw Error('Unrecognized outbox')}
+     catch(e){if(e.code!=='ENOENT')throw e}
+    }
+    const draft=structuredClone({base:[],pending:[],conflicts:[],sequence:0,...s.dot,store:result.store,mode:'bridge',enabled:true})
+    const expected=tested.hash
+    tested=null
+    bridge.sync(files,draft,()=>{
+     if(draft.hash!==expected)throw Error('Retest local files')
+     install(draft)
+    })
+    status=draft.conflicts.length?'Review conflicts':Date.now()-Date.parse(draft.last)>900000?'Bridge · stale':draft.pending.length?'Bridge · awaiting Dot':'Bridge · updated'
+    return true
    }
    if(mode==='disconnect'){
+    if(!active())return
+    const paused={...s.dot}
     if(local()){
      bridge.publish(io(),s.dot,false)
-     s.dot.enabled=false
+     paused.enabled=false
     }
-    if(s.dot)delete s.dot.secret
-    tested=null;status='Local only';save();return
+    delete paused.secret
+    install(paused)
+    tested=null;status='Disconnected · cached';return
    }
    if(mode==='remote'){
     const d=s.dot
@@ -116,20 +139,28 @@ module.exports=function(s,save,update,safeStorage=require('electron').safeStorag
     tested=null
     const {endpoint,token}=v
     const seq=++testing
-    const result=await client(endpoint,token).read()
+    const result=await client(endpoint,token,request).read()
     if(seq!==testing)return
+    if(!result.store.trim()||result.store.length>200||/[\x00-\x1f\x7f]/.test(result.store))throw Error('Invalid store')
     if(s.dot&&(s.dot.store!==result.store||s.dot.endpoint!==endpoint))throw Error('Store changed')
     tested={endpoint,token,store:result.store}
-    status='Test passed · '+result.tasks.filter(t=>!t.type).length+' tasks'
+    status='Test passed · '+result.store+' · '+result.tasks.length+' records'
     return true
    }
    if(mode==='connect'){
     if(active()||!tested||tested.bridge||tested.endpoint!==v.endpoint||tested.token!==v.token)return
     if(!safeStorage.isEncryptionAvailable())throw Error('Keychain unavailable')
-    const {endpoint,store,token}=tested
+    const {endpoint,store,token}=tested,seq=++testing
+    tested=null
+    // Recheck the identity with a read before saving credentials or sending edits.
+    const remote=await client(endpoint,token,request).read()
+    if(seq!==testing)return
+    if(remote.store!==store)throw Error('Store changed')
     const secret=safeStorage.encryptString(token).toString('base64')
-    s.dot={base:[],pending:[],conflicts:[],...s.dot,endpoint,store,secret}
-    tested=null;save()
+    const initial=!paired()
+    install({pending:[],conflicts:[],...s.dot,endpoint,store,secret,
+     ...(initial?{base:remote.tasks,last:new Date().toISOString()}:{})})
+    if(initial){status='Synced';return true}
    }
    if(!active())return
    const d=s.dot
@@ -138,9 +169,10 @@ module.exports=function(s,save,update,safeStorage=require('electron').safeStorag
     status=d.conflicts.length?'Review conflicts':Date.now()-Date.parse(d.last)>900000?'Bridge · stale':d.pending.length?'Bridge · awaiting Dot':'Bridge · updated'
     return
    }
-   await engine(d,save).run(client(d.endpoint,safeStorage.decryptString(Buffer.from(d.secret,'base64'))))
+   await engine(d,save).run(client(d.endpoint,safeStorage.decryptString(Buffer.from(d.secret,'base64')),request))
    status=d.conflicts.length?'Review conflicts':'Synced'
   }catch(e){
+   tested=null
    if(mode==='testBridge'||mode==='connectBridge'||local()){
     status=mode==='disconnect'?'Could not pause outbox · stop Dot job first':'Bridge offline · check files, owner, revisions and pairing'
     return
@@ -148,5 +180,5 @@ module.exports=function(s,save,update,safeStorage=require('electron').safeStorag
    status=['Authentication failed','Revision changed','Store changed','Keychain unavailable','Invalid store','Invalid connection','Debriefs unsupported'].includes(e.message)?e.message:'Offline or unavailable'
   }finally{busy=false;update()}
  }
- return {share,notes,note,snapshot,records,edit,action,active}
+ return {share,notes,note,snapshot,records,edit,action,active,paired}
 }

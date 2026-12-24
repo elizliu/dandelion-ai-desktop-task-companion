@@ -53,8 +53,15 @@ module.exports=async(panel,ui,wait,dir,restart)=>{
    assert.equal(await ui("state.tasks.find(t=>t.title==='Quick keyboard').snooze"),m.day(4))
    return
   }
-  await ui("$('#local').click()");await wait(100)
-  await ui("desk.call('edit',{title:'Local assessment',kind:3,status:'open',date:state.today})")
+  fs.mkdirSync(path.join(dir,'bridge'),{mode:0o700})
+  const store=require('node:crypto').randomUUID()
+  const tasks=Array.from({length:134},(_,i)=>({id:'row-'+i,title:'Synthetic item '+i,kind:i<10||i===65?3:0,date:m.day(i<110?0:i<120?1:3),rev:1,updated:new Date().toISOString(),status:i>=65&&i<110?'done':'open',...(i>=65&&i<110?{completedViews:[0],completedDay:m.day()}:{})}))
+  for(const i of [0,1,65,66])tasks[i].title+=' — '+('wrapped example title '.repeat(5)).trim()
+  for(const i of [0,65,120])tasks[i].url='https://example.org/resource'
+  io.write('snapshot',{version:1,store,sequence:1,updated:new Date().toISOString(),tasks,debriefs:[]})
+  io.write('ack',{version:1,store,sequence:1,receipts:[]})
+  await ui("$('#begin').click()");await ui("desk.call('testBridge')");await ui("desk.call('connectBridge')")
+  await ui("$('#finish').click()");await wait(100)
   await ui("desk.call('edit',{...state.tasks.find(t=>t.title==='Local assessment'),status:'done'})")
   for(const [i,n] of [[8,9],[9,31],[10,null]]){
    await ui("$('#view"+i+"').previousElementSibling.querySelector('button').click()")
@@ -70,14 +77,12 @@ module.exports=async(panel,ui,wait,dir,restart)=>{
   await wait(180)
   assert(await ui("$('#view9').textContent.includes('Future workshop') && $('#quickDate').value===state.today"))
   await ui("$('#dates').scrollTop=0")
-  fs.mkdirSync(path.join(dir,'bridge'),{mode:0o700})
-  const store=require('node:crypto').randomUUID()
-  const tasks=Array.from({length:134},(_,i)=>({id:'row-'+i,title:'Synthetic item '+i,kind:i<10||i===65?3:0,date:m.day(i<110?0:i<120?1:3),rev:1,updated:new Date().toISOString(),status:i>=65&&i<110?'done':'open',...(i>=65&&i<110?{completedViews:[0],completedDay:m.day()}:{})}))
-  for(const i of [0,1,65,66])tasks[i].title+=' — '+('wrapped example title '.repeat(5)).trim()
-  for(const i of [0,65,120])tasks[i].url='https://example.org/resource'
-  io.write('snapshot',{version:1,store,sequence:1,updated:new Date().toISOString(),tasks,debriefs:[]})
-  io.write('ack',{version:1,store,sequence:1,receipts:[]})
-  await ui("desk.call('testBridge')");await ui("desk.call('connectBridge')")
+  const created=io.read('outbox').operations
+  assert.equal(created.length,1)
+  tasks.push({...created[0].record,rev:1})
+  io.write('snapshot',{version:1,store,sequence:2,updated:new Date().toISOString(),tasks,debriefs:[]})
+  io.write('ack',{version:1,store,sequence:2,receipts:[{operationId:created[0].operationId,status:'applied',rev:1}]})
+  await pause()
   for(let i=0;i<3;i++)await ui("desk.call('edit',{title:'Pending "+i+"',kind:0,status:'open',date:state.today})")
   const dbFile=path.join(dir,'synthetic.db')
   const {populate,database}=require('./watch-fixture')
@@ -122,6 +127,16 @@ module.exports=async(panel,ui,wait,dir,restart)=>{
     clear:icon.getBoundingClientRect().right-5<=label.getBoundingClientRect().left&&label.scrollWidth<=label.clientWidth,
     hover:b.matches(':hover'),keyboard:b.matches(':focus-visible')}
   })()`)
+  // Hidden windows can composite later than the nominal transition duration.
+  async function settledHover(x,y,opacity){
+   for(let i=0;i<30;i++){
+    await mouse(x+i%2,y)
+    await wait(45)
+    const sample=await readHover()
+    if(sample.hover===!!opacity&&sample.opacity===opacity)return sample
+   }
+   throw Error('Hover did not settle')
+  }
   for(const [index,expected] of [[0,'Snooze'],[65,'Dismiss']]){
    await mouse(10,10)
    await ui(`document.querySelector('#view3 article[data-id="dot/row-${index}"] .rowAction').id='qaHover';$('#qaHover').scrollIntoView({block:'center'})`)
@@ -129,8 +144,7 @@ module.exports=async(panel,ui,wait,dir,restart)=>{
    const rest=await readHover(),[x,y,w,h]=rest.layout[2]
    assert.equal(rest.opacity,0);assert.equal(rest.label,expected);assert.equal(rest.duration,'0s')
    assert(rest.layout[1][3]>30)
-   await mouse(x+w-14,y+h/2);await wait(75)
-   const shown=await readHover()
+   const shown=await settledHover(x+w-14,y+h/2,1)
    assert(shown.hover&&shown.opacity===1&&shown.clear&&rest.icon-shown.icon===42)
    assert.deepEqual(shown.layout,rest.layout)
    for(const dx of [40,22,11]){
@@ -148,11 +162,10 @@ module.exports=async(panel,ui,wait,dir,restart)=>{
    await media('no-preference');await wait(220)
    const normal=await readHover()
    assert.equal(normal.duration,'0.15s')
-   await mouse(x+w-14,y+h/2);await wait(240)
-   const moved=await readHover()
+   const moved=await settledHover(x+w-14,y+h/2,1)
    assert.equal(moved.opacity,1);assert.equal(normal.icon-moved.icon,42)
    assert.deepEqual(moved.layout,normal.layout)
-   await mouse(10,10);await wait(230)
+   await settledHover(10,10,0)
    assert.equal((await readHover()).opacity,0)
    await media('reduce')
    await ui("$('#qaHover').removeAttribute('id')")
@@ -243,12 +256,12 @@ module.exports=async(panel,ui,wait,dir,restart)=>{
   const extra=io.read('outbox').operations.filter(o=>['row-122','row-123'].includes(o.record.id))
   assert.equal(extra.length,2)
   const snapshot=io.read('snapshot')
-  snapshot.sequence=2;snapshot.updated=new Date().toISOString()
+  snapshot.sequence=3;snapshot.updated=new Date().toISOString()
   for(const op of extra){
    const index=snapshot.tasks.findIndex(t=>t.id===op.record.id)
    snapshot.tasks[index]={...op.record,rev:2,sourceRevision:(index===122?'a':'b').repeat(64)}
   }
-  const ack={version:1,store,sequence:2,receipts:extra.map(op=>({operationId:op.operationId,status:'applied',rev:2}))}
+  const ack={version:1,store,sequence:3,receipts:extra.map(op=>({operationId:op.operationId,status:'applied',rev:2}))}
   io.write('snapshot',snapshot);io.write('ack',ack)
   await pause()
   assert.equal(await ui("state.connection.pending"),6)

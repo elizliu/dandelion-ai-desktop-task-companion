@@ -29,6 +29,7 @@ else{
 app.setPath('sessionData',app.getPath('userData'))
 const file=path.join(app.getPath('userData'),'tasks.json')
 let s=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{tasks:[],quiet:false,bow:true,hours:0,start:8,end:21,sent:{}}
+if(launch&&!fs.existsSync(file))require('./launch').legacy(s)
 const dot=require('./connection')(s,save,update)
 let alerts='Enabled · delivery unconfirmed'
 const chats=require('./conversations').list()
@@ -44,9 +45,9 @@ function save(){
 }
 function snapshot(effect){
  const hidden=new Map(s.doneOnly)
- const tasks=dot.records().map(t=>({...t,views:doneOnly.visible(t,s.dot?.store,hidden),hint:m.reminder(t)}))
+ const tasks=(dot.paired()?dot.records():[]).map(t=>({...t,views:doneOnly.visible(t,s.dot?.store,hidden),hint:m.reminder(t)}))
  const {dot:privateData,allMessages:localScanner,doneOnly:privateVisibility,...local}=s
- return {...local,visibilityStore:s.dot?.store,monitor:watch.state(),notes:dot.notes(),started:s.started,connection:dot.snapshot(),alerts:s.hours?alerts:'Notifications off',faceLeft,tasks,effect,names:m.names,today:m.day(),tomorrow:m.day(1),open:opening,chats:chats.view(),login:app.getLoginItemSettings().openAtLogin}
+ return {...local,visibilityStore:s.dot?.store,monitor:watch.state(),notes:dot.paired()?dot.notes():[],started:dot.paired(),connection:dot.snapshot(),alerts:s.hours?alerts:'Notifications off',faceLeft,tasks,effect,names:m.names,today:m.day(),tomorrow:m.day(1),open:opening,chats:chats.view(),login:app.getLoginItemSettings().openAtLogin}
 }
 function alive(w){return w&&!w.isDestroyed()&&w.webContents&&!w.webContents.isDestroyed()}
 function ready(){return !app.quitting&&alive(pet)&&alive(panel)}
@@ -87,13 +88,13 @@ function menu(){return Menu.buildFromTemplate([
  {label:'Quit DandeLion',click:()=>app.quit()}])}
 async function refresh(){
  await dot.action('refresh')
- if(!s.dot?.enabled||s.dot.mode!=='bridge'||app.quitting)return
+ if(!dot.active()||!s.dot?.enabled||s.dot.mode!=='bridge'||app.quitting)return
  try{
   if(require('./queue-cleanup').clean(s,path.join(app.getPath('userData'),'bridge'),save))await dot.action('refresh')
  }catch{ /* Leave uncertain entries to the regular bridge retry. */ }
 }
 function commit(t,effect){
- if(t.cloud||(!t.id&&dot.active())){
+ if(t.cloud||(!t.id&&dot.paired())){
   dot.edit(t);update(effect);void refresh();return
  }
  const old=s.tasks;s.tasks=m.apply(old,t)
@@ -101,6 +102,7 @@ function commit(t,effect){
  update(effect)
 }
 function messages(){
+ if(!dot.paired())return
  if(s.allMessages){watch.start();return}
  if(!chats.view().length)return
  const read=person=>require('./messages').check(path.join(app.getPath('home'),'Library/Messages/chat.db'),person)
@@ -124,7 +126,7 @@ function tick(){
  if(!ready())return
  update()
  const now=new Date()
- if(test)return
+ if(test||!dot.paired())return
  if(!Notification.isSupported()){alerts='Notifications unavailable';return}
  const t=require('./alerts').candidate(s,dot.records(),now)
  if(!t||Date.now()-(s.lastAlert||0)<15*60000)return
@@ -138,9 +140,9 @@ function tick(){
 ipcMain.handle('desk',async (e,a,v)=>{
  if(!ready())return
  if(![pet.webContents,panel.webContents].includes(e.sender))return
+ if(!dot.paired()&&!['get','toggle','start','move','stop','hide','testBridge','connectBridge','test','forgetTest','connect'].includes(a))throw Error('Connect your Dot store first')
  switch(a){
  case 'note':if(e.sender===panel.webContents)dot.note(v);break
- case 'started':s.started=true;save();update();break
  case 'testBridge':case 'connectBridge':case 'test':case 'forgetTest':case 'connect':case 'disconnect':case 'refresh':case 'remote':
   if(e.sender===panel.webContents)return a==='refresh'?refresh():dot.action(a,v)
   break
@@ -213,13 +215,13 @@ else app.whenReady().then(async()=>{
  if(!test){listen(app,'second-instance',()=>toggle(true));listen(app,'activate',()=>{if(!opening)toggle(true)})}
  await Promise.all([pet.loadFile('index.html',{hash:'pet'}),panel.loadFile('index.html')])
  if(!ready())return
- pet.showInactive();watch.start();repeat(tick,60000);repeat(messages,300000)
+ pet.showInactive();if(dot.paired())watch.start();repeat(tick,60000);repeat(messages,300000)
  if(!test){
-  if(!s.started)toggle(true)
+  if(!dot.paired())toggle(true)
   const poll=()=>{if(dot.active())void refresh().then(tick)}
   poll();repeat(poll,60000)
  }
- if(test&&!s.started)toggle(true)
+ if(test&&!dot.paired())toggle(true)
  if(launch){require('./launch')(pet,panel,qaApp)}
  else if(test)require('./smoke')(pet,panel,qaApp,place)
 })
