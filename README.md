@@ -14,6 +14,8 @@ A deadline and the day you need to start are often different. Give an essay a du
 
 [Watch or download the video (MP4)](https://github.com/elizliu/dandelion-ai-desktop-task-companion/releases/download/v0.3.0/DandeLion-onboarding-v0.3.0-Return.mp4) · [Source beta v0.3.0](https://github.com/elizliu/dandelion-ai-desktop-task-companion/releases/tag/v0.3.0)
 
+[See the step-by-step written setup walkthrough](https://elizliu.github.io/myportfolio/dandelion/setup.html) — numbered instructions, short action GIFs and copyable Terminal commands.
+
 The video shows how to build the app, connect a compatible private Dot task store, and use the desktop companion. The Dot conversation is illustrative and the app uses fictional tasks. Pairing with another live Dot account has not been verified.
 
 ![Overview with fictional tasks and assessments](docs/overview.png)
