@@ -3,13 +3,16 @@ const {app,BrowserWindow,ipcMain,screen,Menu,Tray,nativeImage,Notification,power
 const path=require('path'),fs=require('fs'),m=require('./model')
 const doneOnly=require('./done-only')
 const snooze=require('./snooze')
+const discoveries=require('./discoveries')
 if(app.isPackaged){
  for(const option of ['remote-debugging-port','remote-debugging-pipe'])app.commandLine.removeSwitch(option)
 }
 const test=process.argv.includes('--smoke')
+const qaAvailable=fs.existsSync(path.join(__dirname,'discovery-qa.js'))
+const seededQA=test&&qaAvailable&&!process.argv.includes('--onboard')
 // Keep unexpected smoke failures visible to the test runner, never in a native dialog.
 if(test)process.setUncaughtExceptionCaptureCallback(error=>{console.error(error);process.exit(1)})
-const launch=test&&process.argv.includes('--onboard')&&fs.existsSync(path.join(__dirname,'launch.js'))
+const launch=test&&qaAvailable&&process.argv.includes('--onboard')
 if(launch){
  const key=process.argv.find(a=>/^qa-[a-f0-9-]{36}$/i.test(a))
  if(!key)throw Error('Missing QA id')
@@ -27,34 +30,96 @@ else{
  app.setPath('userData',dir)
 }
 app.setPath('sessionData',app.getPath('userData'))
-const file=path.join(app.getPath('userData'),'tasks.json')
-let s=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{tasks:[],quiet:false,bow:true,hours:0,start:8,end:21,sent:{}}
-if(launch&&!fs.existsSync(file))require('./launch').legacy(s)
+const file=path.join(app.getPath('userData'),qaAvailable&&test?'preview.json':'tasks.json')
+const health=require('./panel-health').create(app.getPath('userData'))
+let s=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{tasks:seededQA?m.seed():[],quiet:false,bow:true,hours:0,start:8,end:21,sent:{}}
+const healthQA=test&&qaAvailable&&process.argv.includes('--health-stress')
+const discoveryQA=test&&qaAvailable&&(process.argv.includes('--discoveries')||healthQA)
+if(launch&&!discoveryQA&&process.argv.includes('--settings')&&!fs.existsSync(file))require('./settings-qa').seed(s,app.getPath('userData'))
+// Do not load or retain old scanner configuration. Historical task objects stay unchanged.
+delete s.allMessages
+s.discoveries=discoveries.observe(s.discoveries,s.dot)
+const corrections=require('./corrections')
+function legacySource(){
+ if(!s.restored||s.importArchive)return
+ if(!test||!qaAvailable)return
+ const source=path.join(app.getPath('userData'),'legacy-fixture.json')
+ try{
+  const stat=fs.lstatSync(source)
+  if(!stat.isFile()||stat.uid!==process.getuid()||stat.size>8*1024*1024)return
+  return JSON.parse(fs.readFileSync(source,'utf8'))
+ }catch{return}
+}
 const dot=require('./connection')(s,save,update)
-let alerts='Enabled · delivery unconfirmed'
-const chats=require('./conversations').list()
-const watch=require('./watch').watch(s,test?path.join(app.getPath('userData'),'synthetic.db'):path.join(app.getPath('home'),'Library/Messages/chat.db'),save,update)
+let alerts='Enabled · delivery unconfirmed',discoveryAlerts='New discoveries appear inside DandeLion'
 let faceLeft=false
 let pet,panel,tray,drag,opening=false,hidden=false
+let deliveryScheduled=false
+let healthPending=null,healthSerial=0
+function nativeHealth(){
+ if(!ready())return {}
+ return {visible:panel.isVisible(),focusable:panel.isFocusable(),focused:panel.isFocused(),opened:opening,crashed:panel.webContents.isCrashed()}
+}
+function healthPoll(kind){
+ if(!ready())return
+ health.record(kind,nativeHealth())
+ if(!panel.isVisible()||healthPending)return
+ const token=++healthSerial,start=Date.now()
+ const timer=setTimeout(()=>{if(healthPending?.token===token){healthPending=null;health.record('timeout',{...nativeHealth(),lagMs:Date.now()-start})}},2500)
+ healthPending={token,start,timer}
+ panel.webContents.send('panel-health-ping',token)
+}
+ipcMain.on('panel-health-pong',(e,response)=>{
+ if(!ready()||e.sender!==panel.webContents||!response||!Number.isSafeInteger(response.token)||response.token!==healthPending?.token)return
+ const {start,timer}=healthPending;clearTimeout(timer);healthPending=null
+ health.record('pong',{...response,...nativeHealth(),lagMs:Date.now()-start})
+})
 function save(){
+ const previous=s.discoveries
+ s.discoveries=discoveries.observe(s.discoveries,s.dot)
  const entries=s.doneOnly?.length?doneOnly.prune(s.doneOnly,dot.records(),s.dot?.store):s.doneOnly
  const tmp=file+'.'+require('node:crypto').randomUUID()
- fs.writeFileSync(tmp,JSON.stringify({...s,doneOnly:entries}),{mode:0o600,flag:'wx',flush:true})
- fs.renameSync(tmp,file)
+ try{fs.writeFileSync(tmp,JSON.stringify({...s,doneOnly:entries}),{mode:0o600,flag:'wx',flush:true});fs.renameSync(tmp,file)}
+ catch(e){s.discoveries=previous;throw e}
  s.doneOnly=entries
+ scheduleDiscoveryAlert()
 }
-function snapshot(effect){
+function scheduleDiscoveryAlert(){
+ if((test&&!discoveryQA)||deliveryScheduled||!ready()||s.quiet||!s.discoveries.unread.some(x=>!x.attempted))return
+ deliveryScheduled=true
+ setImmediate(()=>{
+  deliveryScheduled=false
+  if(!ready()||s.quiet)return
+  const old=s.discoveries,{ledger,batch}=discoveries.reserve(old)
+  if(!batch.length)return
+  // Record the discovery batch once. The separate unread queue survives a restart;
+  // the renderer shows its own non-modal in-app notification.
+  s.discoveries=ledger
+  try{save()}catch{s.discoveries=old;return}
+  if(discoveryQA){
+   fs.appendFileSync(path.join(app.getPath('userData'),'notifications-test.jsonl'),JSON.stringify({count:batch.length,...discoveries.alert(batch)})+'\n',{mode:0o600})
+   update();return
+  }
+  // Discovery popups are shown inside the application, not as macOS
+  // banners. Keep the ordinary scheduled reminder route unchanged.
+  update('new')
+ })
+}
+function snapshot(effect,includeNew=false){
  const hidden=new Map(s.doneOnly)
- const tasks=(dot.paired()?dot.records():[]).map(t=>({...t,views:doneOnly.visible(t,s.dot?.store,hidden),hint:m.reminder(t)}))
- const {dot:privateData,allMessages:localScanner,doneOnly:privateVisibility,...local}=s
- return {...local,visibilityStore:s.dot?.store,monitor:watch.state(),notes:dot.paired()?dot.notes():[],started:dot.paired(),connection:dot.snapshot(),alerts:s.hours?alerts:'Notifications off',faceLeft,tasks,effect,names:m.names,today:m.day(),tomorrow:m.day(1),open:opening,chats:chats.view(),login:app.getLoginItemSettings().openAtLogin}
+ const tasks=(seededQA||dot.paired()?dot.records():[]).map(t=>({...t,views:doneOnly.visible(t,s.dot?.store,hidden),hint:m.reminder(t)}))
+ const {importArchive:privateArchive,dot:privateData,doneOnly:privateVisibility,discoveries:privateDiscovery,...local}=s
+ const newItems=includeNew?discoveries.view(s.discoveries,tasks,s.dot?.store):undefined
+ return {...local,importAvailable:!!(qaAvailable&&test&&(s.restored||s.importArchive)),visibilityStore:s.dot?.store,notes:seededQA||dot.paired()?dot.notes():[],started:seededQA||dot.paired(),connection:dot.snapshot(),alerts:s.hours?alerts:'Reminders off',discoveryAlerts,faceLeft,tasks,effect,names:m.names,today:m.day(),tomorrow:m.day(1),open:opening,newCount:s.discoveries.unread.length,...(includeNew?{newItems}:{}),login:app.getLoginItemSettings().openAtLogin}
 }
+function panelView(view){return {...view,newItems:discoveries.view(s.discoveries,view.tasks,s.dot?.store)}}
 function alive(w){return w&&!w.isDestroyed()&&w.webContents&&!w.webContents.isDestroyed()}
 function ready(){return !app.quitting&&alive(pet)&&alive(panel)}
-function update(effect){
+function update(effect,resetPosition=false){
  if(!ready())return
  const view=snapshot(effect)
- for(const w of [pet,panel])if(ready())w.webContents.send('state',view)
+ if(resetPosition)view.resetPosition=true
+ for(const w of [pet,panel])if(ready())w.webContents.send('state',w===panel?panelView(view):view)
 }
 function place(p=s.pos){
  if(!ready())return
@@ -72,23 +137,50 @@ function place(p=s.pos){
  }
  return true
 }
-function toggle(on=!opening){
+// Re-establish native input on explicit opens, never from a background refresh.
+// The tray can re-order the same window without reloading an unfinished form.
+function showPanel(restore){
  if(!ready())return
- opening=on;update(on?'wake':'sleep')
+ if(restore&&panel.isVisible())panel.hide()
  if(!ready())return
- if(on){hidden=false;pet.showInactive();if(ready())test?panel.showInactive():panel.show()}
- else panel.hide()
+ if(test){panel.showInactive();return}
+ panel.setIgnoreMouseEvents(false)
+ if(!panel.isFocusable())panel.setFocusable(true)
+ panel.show()
+ if(!ready())return
+ panel.focus()
+ if(ready())panel.webContents.focus()
+}
+function toggle(on=!opening,resetPosition=false,restore=false){
+ if(!ready())return
+ const newlyOpened=on&&!opening
+ opening=on;update(on?'wake':'sleep',resetPosition)
+ if(!ready())return
+ if(on){hidden=false;pet.showInactive();showPanel(restore||resetPosition);if(newlyOpened&&!test&&dot.active())void refresh();healthPoll(restore?'restore-after':'open')}
+ else{panel.hide();health.record('close',nativeHealth())}
 }
 function hide(){toggle(false);if(ready()){pet.hide();hidden=true}}
+function resetPosition(){
+ if(!ready())return
+ drag=null
+ if(place(null)){save();toggle(true,true)}
+}
 function menu(){return Menu.buildFromTemplate([
  {label:hidden?'Show lion':'Hide lion',click:()=>!ready()?undefined:hidden?(hidden=false,pet.showInactive()):hide()},
- {label:'Show & Reset Position',click:()=>{if(place(null)){save();toggle(true)}}},
+ {label:'Restore panel input',click:()=>{
+  if(!ready())return
+  health.record('restore-before',nativeHealth())
+  drag=null
+  for(const w of [pet,panel])w.webContents.send('restore-input')
+  toggle(true,false,true)
+ }},
+ {label:'Show & Reset Position',click:resetPosition},
  {label:'Task list',click:()=>toggle(true)},
  {label:'Quiet mode',type:'checkbox',checked:s.quiet,click:()=>{s.quiet=!s.quiet;save();update()}},
  {label:'Quit DandeLion',click:()=>app.quit()}])}
 async function refresh(){
  await dot.action('refresh')
- if(!dot.active()||!s.dot?.enabled||s.dot.mode!=='bridge'||app.quitting)return
+ if(!s.dot?.enabled||s.dot.mode!=='bridge'||app.quitting)return
  try{
   if(require('./queue-cleanup').clean(s,path.join(app.getPath('userData'),'bridge'),save))await dot.action('refresh')
  }catch{ /* Leave uncertain entries to the regular bridge retry. */ }
@@ -100,27 +192,6 @@ function commit(t,effect){
  const old=s.tasks;s.tasks=m.apply(old,t)
  try{save()}catch(err){s.tasks=old;throw err}
  update(effect)
-}
-function messages(){
- if(!dot.paired())return
- if(s.allMessages){watch.start();return}
- if(!chats.view().length)return
- const read=person=>require('./messages').check(path.join(app.getPath('home'),'Library/Messages/chat.db'),person)
- // No smoke profile can query a real conversation.
- const fixture=person=>({id:'synthetic-'+person,key:'sample',action:'Reply in Messages',answered:false})
- chats.scan(test?fixture:read,(r,alias)=>{
-  const alreadyFound=id=>id&&s.tasks.some(t=>t.id===id||t.id===require('./watch').sourceId({id,origin:'Messages'}))
-  if(r.promise&&!alreadyFound(r.promise.id)){
-   commit({id:r.promise.id,summary:r.promise.action,origin:'Messages',kind:0,title:r.promise.action+' · '+alias,date:'',status:'open'},'new')
-  }
-  const prior=s.tasks.find(t=>t.id===r.id)
-  if(r.answered&&prior?.status==='open'&&!prior.manual&&!prior.sharedId&&prior.messageKey===r.key){
-   commit({...prior,status:'done'},'bounce')
-  }else if(!r.answered&&r.id&&!prior&&!alreadyFound(r.id)){
-   commit({id:r.id,summary:r.action,origin:'Messages',messageKey:r.key,kind:4,title:r.action+' · '+alias,date:'',status:'open'},'new')
-  }
- })
- update()
 }
 function tick(){
  if(!ready())return
@@ -140,9 +211,24 @@ function tick(){
 ipcMain.handle('desk',async (e,a,v)=>{
  if(!ready())return
  if(![pet.webContents,panel.webContents].includes(e.sender))return
- if(!dot.paired()&&!['get','toggle','start','move','stop','hide','testBridge','connectBridge','test','forgetTest','connect'].includes(a))throw Error('Connect your Dot store first')
+ if(!seededQA&&!dot.paired()&&!['get','toggle','start','move','stop','hide','testBridge','connectBridge','test','forgetTest','connect'].includes(a))throw Error('Connect your Dot store first')
  switch(a){
  case 'note':if(e.sender===panel.webContents)dot.note(v);break
+ case 'started':if(dot.active()&&s.dot?.last){s.started=true;save();update()}break
+ case 'importReview':{
+  if(e.sender!==panel.webContents)return
+  const plan=corrections.review(s,legacySource())
+  return plan?{count:plan.count,restore:plan.restore,token:plan.token}:null
+ }
+ case 'importUndo':
+  if(e.sender!==panel.webContents)return
+  corrections.apply(s,legacySource(),v,save);update();return true
+ case 'completionDay':{
+  if(e.sender!==panel.webContents)return
+  const changed=corrections.completion(dot.records(),s.dot?.store,v)
+  if(changed)commit(changed)
+  return true
+ }
  case 'testBridge':case 'connectBridge':case 'test':case 'forgetTest':case 'connect':case 'disconnect':case 'refresh':case 'remote':
   if(e.sender===panel.webContents)return a==='refresh'?refresh():dot.action(a,v)
   break
@@ -156,27 +242,29 @@ ipcMain.handle('desk',async (e,a,v)=>{
  case 'prefs':for(const k of ['quiet','bow','hours','start','end'])if(k in v)s[k]=v[k];if(v.hours)alerts='Enabled · delivery unconfirmed';save();update();break
  case 'hide':hide();break
  case 'login':if(app.isPackaged&&!test)app.setLoginItemSettings({openAtLogin:!!v});update();break
- case 'monitor':
-  if(e.sender!==panel.webContents)return
-  if(v.action==='enable')chats.clear()
-  watch.control(v.action,v.value);break
- case 'check':if(s.allMessages)return;chats.add(v.person,v.alias);messages();break
- case 'stopChat':chats.remove(v);update();break
- case 'resumeChat':chats.resume(v);messages();break
- case 'stopAll':chats.clear();update();break
- case 'shareSummary':if(e.sender===panel.webContents)await dot.share(v.id,v.rev);break
+ case 'seenNew':
+  if(e.sender===panel.webContents){
+   const old=s.discoveries;s.discoveries=discoveries.markSeen(old,v)
+   try{save()}catch(err){s.discoveries=old;throw err}
+   update()
+  }
+  break
  case 'url':{
- if(test)return
  const u=new URL(v)
  if(u.protocol==='https:'&&!u.username&&!u.password)await shell.openExternal(u.href)
  break
  }
  }
- return snapshot()
+ return e.sender===panel.webContents?panelView(snapshot()):snapshot()
 })
 function windowFor(p){
- const w=new BrowserWindow({...(test?{focusable:false,opacity:0}:{}),width:p?136:736,height:p?132:546,frame:false,transparent:true,resizable:false,show:false,hasShadow:!p,fullscreenable:false,alwaysOnTop:true,webPreferences:{backgroundThrottling:!test,devTools:test||!app.isPackaged,sandbox:true,contextIsolation:true,nodeIntegration:false,preload:path.join(__dirname,'preload.js')}})
+ const w=new BrowserWindow({...(test?{focusable:false,opacity:0}:{}),width:p?136:736,height:p?132:546,frame:false,transparent:p,...(!p?{backgroundColor:'#c7dcea',acceptFirstMouse:true}:{}),resizable:false,show:false,hasShadow:!p,fullscreenable:false,alwaysOnTop:true,webPreferences:{backgroundThrottling:!test,devTools:test||!app.isPackaged,sandbox:true,contextIsolation:true,nodeIntegration:false,preload:path.join(__dirname,'preload.js')}})
  if(test)w.setIgnoreMouseEvents(true)
+ if(!p){
+  for(const name of ['unresponsive','responsive'])w.on(name,()=>health.record(name,nativeHealth()))
+  w.webContents.on('render-process-gone',()=>health.record('renderer-exited',nativeHealth()))
+  w.webContents.on('did-finish-load',()=>health.record('renderer-loaded',nativeHealth()))
+ }
  w.setAlwaysOnTop(true,'floating',p?1:0);w.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true})
  w.webContents.setWindowOpenHandler(()=>({action:'deny'}));w.webContents.on('will-navigate',e=>e.preventDefault())
  w.once('closed',shutdown)
@@ -195,8 +283,8 @@ function repeat(fn,delay){
 function shutdown(){
  if(app.quitting)return
  app.quitting=true
+ if(healthPending){clearTimeout(healthPending.timer);healthPending=null}
  for(const dispose of disposers.splice(0))dispose()
- watch.stop()
 }
 // app.exit skips before-quit, so dispose listeners before starting smoke teardown.
 const qaApp=test&&{getPath:key=>app.getPath(key),exit(code){shutdown();app.exit(code)}}
@@ -211,17 +299,20 @@ else app.whenReady().then(async()=>{
  pet.webContents.on('context-menu',()=>menu().popup())
  }
  for(const event of ['display-added','display-removed','display-metrics-changed'])listen(screen,event,()=>{if(place())save()})
- listen(powerMonitor,'resume',()=>{if(!place())return;messages();void refresh().then(tick)})
+ listen(powerMonitor,'resume',()=>{if(!place())return;void refresh().then(tick)})
  if(!test){listen(app,'second-instance',()=>toggle(true));listen(app,'activate',()=>{if(!opening)toggle(true)})}
- await Promise.all([pet.loadFile('index.html',{hash:'pet'}),panel.loadFile('index.html')])
+ await Promise.all([pet.loadFile('index.html',{hash:'pet',search:process.argv.includes("--preview-pair")?"pair=1":process.argv.includes("--preview-yawn")?"yawn=1":process.argv.includes('--preview-tail')?'tail=1':process.argv.includes('--preview-bound')?'bound=1':''}),panel.loadFile('index.html')])
  if(!ready())return
- pet.showInactive();if(dot.paired())watch.start();repeat(tick,60000);repeat(messages,300000)
+ pet.showInactive();repeat(tick,60000);scheduleDiscoveryAlert()
+ repeat(()=>{if(panel.isVisible())healthPoll('periodic')},30000)
  if(!test){
   if(!dot.paired())toggle(true)
   const poll=()=>{if(dot.active())void refresh().then(tick)}
   poll();repeat(poll,60000)
  }
- if(test&&!dot.paired())toggle(true)
- if(launch){require('./launch')(pet,panel,qaApp)}
- else if(test)require('./smoke')(pet,panel,qaApp,place)
+ if(healthQA){if(!dot.paired())toggle(true);require('./health-qa')(pet,panel,qaApp,{toggle,menu,healthPoll})}
+ else if(discoveryQA){if(!dot.paired())toggle(true);require('./discovery-qa')(pet,panel,qaApp)}
+ else if(launch){if(!dot.paired())toggle(true);require('./launch')(pet,panel,qaApp)}
+ else if(test&&qaAvailable&&process.argv.includes('--check-reset'))require('./reset-check')(pet,panel,qaApp,{place,menu,s,update,toggle,hide,dragging:()=>!!drag})
+ else if(test){if(!seededQA&&!dot.paired())toggle(true);require('./smoke')(pet,panel,qaApp,place)}
 })

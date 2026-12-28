@@ -1,10 +1,10 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'"><title>DandeLion</title><link rel="stylesheet" href="style.css">
 <body><button id="lion" hidden aria-label="Toggle DandeLion"><i></i><canvas hidden id="cub" width="272" height="264"></canvas><b></b><span id="fresh" hidden></span><em aria-hidden="true">z</em><em aria-hidden="true">z</em><em aria-hidden="true">Z</em><span class="roar" aria-hidden="true"></span></button>
-<main hidden><header><nav></nav><button id="settings" aria-label="Settings">⚙</button><button id="close" aria-label="Close">×</button></header>
+<main hidden><header><nav></nav><button id="newDiscoveries" hidden aria-label="New tasks and opportunities"></button><button id="settings" aria-label="Settings">⚙</button><button id="close" aria-label="Close">×</button></header>
 
 <form id="quick"><input placeholder="+  Add a task" maxlength="200" required aria-label="New task"><input id="quickDate" aria-label="Due date for new task" title="Due date" type="date" required><button>Add</button></form>
-<div id="board"></div><footer><div id="count"></div><div><button id="debriefs">Debriefs</button> · <span id="connection">Pairing required</span></div></footer>
-<dialog id="editor"><div id="brief" hidden></div><form id="edit"><h2>Edit task</h2><p role="alert" id="editError" hidden></p>
+<div id="board"></div><footer><div id="count"></div><div><button id="debriefs">Debriefs</button> · <span id="connection">Local only</span></div></footer>
+<aside id="newToast" hidden aria-label="New discovery notification"><span id="newToastMessage" role="status" aria-live="polite"></span><button id="viewNewToast">View</button><button id="dismissNewToast" aria-label="Dismiss notification">×</button></aside><dialog id="discoveries" aria-labelledby="newTitle"><div class="newHead"><span class="newEyebrow">DOT DISCOVERIES</span><button id="laterNew" aria-label="Review later">×</button></div><h2 id="newTitle" tabindex="-1">New tasks &amp; opportunities</h2><p id="newSummary">Here’s what Dot found since your last review.</p><div id="newList"></div><div class="newActions"><button id="laterNewFooter">Review later</button><button id="seenNew" class="primary">Mark all seen</button></div></dialog><dialog id="editor"><div id="brief" hidden></div><form id="edit"><h2>Edit task</h2><p role="alert" id="editError" hidden></p>
 <label>Task<input name="title" required maxlength="200"></label>
 <label>Collection<select name="kind"></select></label>
 <div class="pair"><label>Due<input name="date" type="date"></label><label>Next action<input name="next" type="date"></label></div>
@@ -17,67 +17,70 @@
 <p id="deleteText"></p><p id="deleteScope"></p><p id="deleteError" role="alert"></p>
 <div class="taskActions"><button id="keepTask" autofocus>Cancel</button><button id="deleteNow">Delete task</button></div>
 </dialog>
-<dialog id="prefs"><h2>DandeLion settings</h2><button id="setup">Connect my Dot</button><p id="alertStatus"></p>
-<h3>Messages · on this Mac</h3>
-<p>Look for requests and your commitments in all iMessage and SMS chats, including groups. Starts with the last 48 hours and checks every 5 minutes while running. Stays on after restart. No message text or contacts go to Dot.</p>
-<p>Group requests need a name match or a reply to you. Some rich texts may be unreadable. Review suggestions before acting. Mac access may be required.</p>
-<label>Names people use for you in groups (optional)<input id="myNames" autocomplete="off" maxlength="180" placeholder="Separate names with commas"></label>
-<p id="watchStatus" role="status"></p>
-<button id="watchOn" class="primary">Monitor all chats</button>
-<button id="watchPause" hidden>Pause</button><button id="watchScan" hidden>Recheck 48 hours</button><button id="watchOff" hidden>Turn off</button>
-<div id="excluded"></div>
-<p id="watchPrivacy">Turning on all chats replaces selected chats. Names and settings stay on this Mac. Exclude a chat from a suggested task’s details. Turning off clears the settings and leaves existing tasks. Only a generic action you explicitly move can sync.</p>
-<details id="targeted"><summary>Instead, select direct chats for this session</summary>
-<p>Up to eight selected chats in this mode only. Checks up to 16 recent texts per chat.</p>
-<input id="alias" maxlength="30" placeholder="Optional nickname saved in task"><input id="contact" placeholder="Exact phone or email" autocomplete="off"><div id="chats"></div><p id="last"></p><p>Only a suggested action can be moved to Dot from task details. No names, message text or contacts are shared.</p>
-<button id="check">Add and check</button><button id="off">Stop selected chats</button></details><h3>Desktop and reminders</h3><label><input type="checkbox" id="bow"> Use the blue bow cub (off for scarf)</label>
+<dialog class="settings" id="prefs" aria-labelledby="prefsTitle">
+<div class="settingsHead"><button id="back">‹ Back</button><h2 id="prefsTitle" tabindex="-1" autofocus>Settings</h2></div>
+<div id="settingsList"><button id="setup" class="setting" aria-controls="dot"><span>Dot connection</span><small id="setupState"></small><span class="issue" hidden role="img" aria-label="Needs attention">⚠︎</span><span aria-hidden="true">›</span></button>
+<button id="alertsPage" class="setting" aria-controls="alertsPane"><span>Notifications</span><small id="alertsPageState"></small><span class="issue" hidden role="img" aria-label="Needs attention">⚠︎</span><span aria-hidden="true">›</span></button>
+<button id="lookPage" class="setting" aria-controls="lookPane"><span>Appearance & startup</span><small id="lookPageState"></small><span class="issue" hidden role="img" aria-label="Needs attention">⚠︎</span><span aria-hidden="true">›</span></button>
+<button id="importsPage" class="setting" aria-controls="importsPane" hidden><span>Imported tasks</span><small>Review</small><span aria-hidden="true">›</span></button>
+</div>
+<div id="importsPane" hidden>
+<p>Review unchanged local copies from Lion Desk. Edited and shared tasks stay in place.</p>
+<button id="reviewImport">Review imported tasks</button><p id="importMessage" role="status"></p></div>
+<div id="alertsPane" hidden>
+<p id="alertStatus" role="status"></p>
+<label>Reminder interval<select id="hours"><option value="0">Off</option><option value="2">Every 2 hours</option><option value="6">Every 6 hours</option><option value="24">Daily</option></select></label>
+<div class="pair"><label>Start (0–23)<input id="start" type="number" min="0" max="23"></label><label>End (1–24)<input id="end" type="number" min="1" max="24"></label></div>
+
+<p>New tasks and opportunities appear in an in-app notification. Open your companion to review anything you missed. Scheduled reminders use macOS notifications and your Mac’s 24-hour clock. Quiet mode pauses notifications.</p>
+<details><summary>Missing scheduled reminders?</summary><p>Check System Settings → Notifications → DandeLion and your current Focus. macOS controls delivery.</p></details>
+</div>
+<div id="lookPane" hidden>
+<label><input type="checkbox" id="bow"> Use the blue bow cub (off for scarf)</label>
 <label><input type="checkbox" id="quiet"> Quiet mode · pause motion and alerts</label>
 <label><input type="checkbox" id="login"> Open at login</label>
-<label>Reminder interval<select id="hours"><option value="0">Off</option><option value="2">Every 2 hours</option><option value="6">Every 6 hours</option><option value="24">Daily</option></select></label>
-<div class="pair"><label>From hour<input id="start" type="number" min="0" max="23"></label><label>Until hour<input id="end" type="number" min="1" max="24"></label></div>
-<button id="hide">Hide lion</button><button id="back" class="primary">Back</button>
-</dialog>
-<dialog id="welcome" aria-labelledby="welcomeTitle">
-<h2 id="welcomeTitle" tabindex="-1" autofocus>Welcome to DandeLion</h2>
-<p>First, connect a private task list managed by Dot, your AI assistant. You’ll need your own Dot chat and a way for Dot to exchange files with this Mac.</p>
-<details><summary>What if I don’t have that?</summary><p>You can also use a compatible private HTTPS store. This beta requires one of these connections. It doesn’t include a Dot account or a sign-in service.</p></details>
+
+<button id="hide">Hide lion</button><p>Bring your companion back from the ♌︎ menu in your menu bar.</p>
+
+</div></dialog>
+<dialog class="settings" id="undoImport" aria-labelledby="undoHeading">
+<h2 id="undoHeading"></h2><p id="undoInfo"></p>
+<button id="cancelImport" autofocus>Cancel</button><button id="confirmImport"></button></dialog>
+<dialog id="welcome"><h2 tabindex="-1" autofocus>Welcome to DandeLion</h2><p>Your AI Desktop Task Companion</p>
+<p>Connect your private Dot task store to discover tasks and opportunities. DandeLion requires Dot for its AI-powered workflow.</p>
 <button id="begin" class="primary">Connect my Dot</button></dialog>
-<dialog id="dot" aria-labelledby="dotTitle"><h2 id="dotTitle" tabindex="-1" autofocus>Connect my Dot</h2>
-<p id="dotStatus" role="status"></p><div id="conflicts"></div>
-<div id="configure">
-<p id="resumeHint" hidden>Your tasks are saved on this Mac. Reconnect to the same store to resume queued edits.</p>
-<div id="localBridge">
-<ol>
-<li><strong>Copy the setup request</strong>
-<div><button class="primary" id="copyBridge">Copy prompt</button><span id="copyHint" role="status"></span></div>
-<details><summary>Read the prompt</summary>
-<textarea readonly rows="5" aria-label="Local bridge prompt" id="bridgePrompt">Help me connect DandeLion to my own private task list. First check whether you can securely access my connected Mac and maintain a compatible private store for me. If not, stop and explain what access or connector is missing. Do not simulate a connection, ask for secrets, or use a shared account.
+<dialog class="settings" id="dot" aria-labelledby="dotTitle">
+<div class="settingsHead"><button id="finish">‹ Back</button><h2 id="dotTitle" tabindex="-1" autofocus>Dot connection</h2></div>
+<div id="dotSummary"><strong id="dotStatus" role="status"></strong><p id="syncTime"></p><p id="syncHelp"></p></div>
+<details id="review" hidden><summary id="reviewLabel"></summary>
+<p>The list shows Dot’s version when available. Your edits stay pending until you decide.</p>
+<div id="conflicts"></div></details>
+<div id="configure"><p>Choose how to connect your private task store.</p>
+<details id="localBridge"><summary>Local bridge</summary>
+<p>Dot exchanges files on your connected Mac. Edits wait for your approved connector.</p>
+<textarea aria-label="Bridge setup prompt" readonly rows="3" id="bridgePrompt">Help me set up DandeLion’s local Dot bridge v1 on my connected Mac. Follow the repository’s CONNECT.md local bridge setup guide (Bridge.md in older copies). Verify my account, then ask before creating any files or exporting private data. Use owner-only snapshot.json and ack.json in ~/Library/Application Support/DandeLion Desktop/bridge/. Start read-only. Do not send credentials or apply edits to my dashboard. Ask separately before enabling writeback.</textarea>
+<button id="copyBridge">Copy bridge prompt</button>
+<button id="testBridge">Test local files</button>
+<button id="connectBridge" disabled>Connect local bridge</button>
 
-Follow DandeLion’s CONNECT.md, Route A. Ask me to attach that file from the project folder if you need it. Confirm which private store I want and ask before creating files. Start read-only with an empty or fictional test in that store. Never replace existing data or omit existing records. Ask separately before importing personal data, scheduling updates or enabling writes.
-
-Use ~/Library/Application Support/DandeLion Desktop/bridge/ (owner only, 0700). Atomically publish matching owner-only files (0600), snapshot.json first and ack.json last. For a new empty store use {"version":1,"store":"&lt;stable random UUID&gt;","sequence":1,"updated":"&lt;current UTC ISO timestamp with milliseconds&gt;","tasks":[],"debriefs":[]} and {"version":1,"store":"&lt;same UUID&gt;","sequence":1,"receipts":[]}. For an existing bridge preserve the store ID, advance the sequence and preserve receipts. Do not modify outbox.json or the app profile.
-
-Tell me the store ID, total record count and update time after verifying the files. Explain whether ongoing refresh and writeback are available. After pairing, help me verify one fictional update from the store in DandeLion. Only after separate approval, test one fictional edit back to the store and verify its receipt.</textarea></details></li>
-<li><strong>Open your own Dot chat</strong><p>Paste with ⌘V and send. Approve the private file exchange (bridge) if you’re comfortable. Wait for the store ID and record count.</p></li>
-<li><strong id="checkHeading">Return to DandeLion</strong><p>Click the lion if the panel closed. Test the files on this Mac, then compare the result with Dot’s reply.</p>
-<button id="testBridge" class="action">Test local files</button>
-<div id="bridgeResult" class="result" hidden><p role="status"></p><button class="primary" id="connectBridge" disabled>Connect local bridge</button></div><button id="restartGuide" type="button">Back to instructions</button></li>
-</ol>
-<details><summary>Dot can’t reach this Mac?</summary><p>Ask Dot whether your account supports private Mac file access. If asked for the guide, attach CONNECT.md from the project folder. Never send a token or password in chat. If no connector is available, setup must wait.</p></details>
-</div>
-<details id="advanced"><summary>Advanced · Private HTTPS store</summary>
-<p>Use a trusted adapter that Dot can access. A dashboard link won’t work. Paste the prompt in your Dot chat and attach CONNECT.md from the project folder.</p>
-<textarea readonly aria-label="HTTPS setup prompt" id="prompt" rows="3">Help me connect a private DandeLion task store using CONNECT.md Route B. Confirm supported access and the store ID. Test first with fictional data. Give me the trusted HTTPS endpoint and a secure way to obtain a scoped, revocable token outside chat. Never request secrets in chat. Ask before creating a store, importing data or enabling writes.</textarea>
-<button id="copy">Copy HTTPS prompt</button>
+</details>
+<details id="httpsStore"><summary>Private HTTPS store</summary>
+<p>Ask Dot to set up a compatible private store. A dashboard link alone won’t work.</p>
+<textarea aria-label="HTTPS setup prompt" readonly id="prompt" rows="4">Help me set up a private DandeLion v1 task store using the README contract. Use one store for my dashboard and scheduled sweeps. Confirm supported authorization, protect manual edits and closed tasks, and test in isolation. Give me an HTTPS endpoint and a secure way to issue a revocable per-user token. Never paste a secret into chat. Ask before changing production.</textarea>
+<button id="copy">Copy setup prompt</button>
 <label>Trusted private HTTPS endpoint<input type="url" id="endpoint" autocomplete="off"></label>
-<label>Store token · enter only here<input type="password" id="token" autocomplete="off"></label>
-<p>Test reads the store. Connecting enables sync for shared tasks and queued changes.</p>
-<button class="action" id="testDot">Test connection</button><div id="httpsResult" class="result" hidden><p role="status"></p><button class="primary" id="connect" disabled>Connect</button></div></details></div>
-<div id="connected" hidden><p id="syncHelp"></p>
-<button class="primary" id="refresh">Sync now</button>
-<details><summary>How do I know Dot is syncing?</summary><p>Ask Dot to add a fictional task to the same store and refresh the bridge if used. Choose Sync now and look for the task. Only after approving writes, edit it here. Confirm the change with Dot and check that nothing is pending.</p></details>
-<details><summary>Disconnect this Mac</summary><p>Disconnect pauses the bridge or removes the saved HTTPS token. Your list stays available offline. Edits wait until you reconnect to the same store.</p><button id="disconnect">Disconnect</button></details></div>
-<button id="finish">Back</button></dialog>
+<label>Store token<input type="password" id="token" autocomplete="off"></label>
+<p>Test reads the store. Connecting syncs new tasks and Dot edits. Existing local tasks stay on this Mac.</p>
+<button id="testDot">Test connection</button><button id="connect" disabled>Connect</button>
+</details></div>
+<div id="connected"><button id="refresh">Sync now</button>
+<details><summary>Manage connection</summary><p>Disconnecting pauses the bridge or removes your saved token. Reconnect to the same store to see cached tasks and resume pending edits.</p>
+<button id="disconnect">Disconnect</button></details></div></dialog>
+<dialog class="settings" id="discard" aria-labelledby="discardTitle">
+<h2 id="discardTitle">Discard your edit?</h2><p id="discardText"></p>
+<p>This permanently removes your pending edit from this Mac. Dot’s version stays unchanged.</p>
+<button class="primary" id="keepEdit" autofocus>Keep pending</button><button id="discardEdit">Discard my edit</button>
+</dialog>
 <dialog id="notes"><h2>Private debriefs</h2>
 <p>Record only what you can confirm. Notes never create tasks or send messages.</p>
 <div id="events"></div><button id="newNote">+ Add debrief</button> <button id="closeNotes">Back</button>

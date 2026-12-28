@@ -25,14 +25,29 @@ function brief(t,store=state.visibilityStore){
  current=t
  const box=$('#brief'),editor=$('#editor')
  $('#edit').hidden=true;box.hidden=false
- const top=el('div',''),head=el('h2',t.title),change=el('button','Edit',()=>edit(t))
+ const top=el('div',''),card=null,head=el('h2',t.title),change=el('button','Edit',()=>edit(t))
  top.className='briefTop';change.id='change';top.append(head,change)
 
- const dates=[t.origin==='Messages'?'Messages · on this Mac':t.cloud?'Dot':'',t.status==='done'?'Completed':'',t.snooze?'Snoozed until '+shortDate(t.snooze):'',t.next?'Next action '+shortDate(t.next):'',t.date?'Due '+shortDate(t.date):''].filter(Boolean)
- const fallback=t.status==='done'?'This task is complete.':t.kind===5?'Check for a response before following up.':t.kind===4?'Check the conversation for a recent reply before responding.':t.kind===6?'Review eligibility and the deadline before deciding whether to pursue this.':t.kind===3?'Review the assignment or study materials and choose your next step.':''
+ const dates=[card?.meta,t.origin==='Messages'?'Previously found · Messages':t.cloud?'Dot':'',t.status==='done'?'Completed'+(completionDay(t)?' '+shortDate(completionDay(t)):''):'',t.snooze?'Snoozed until '+shortDate(t.snooze):'',t.next?'Next action '+shortDate(t.next):'',t.date?'Due '+shortDate(t.date):''].filter(Boolean)
+ const fallback=card?'':t.status==='done'?'This task is complete.':t.kind===5?'Check for a response before following up.':t.kind===4?'Check the conversation for a recent reply before responding.':t.kind===6?'Review eligibility and the deadline before deciding whether to pursue this.':t.kind===3?'Review the assignment or study materials and choose your next step.':''
  const note=(t.note||'').replace(/https:\/\/[^\s<>"']+/gi,'').trim()||fallback
  box.replaceChildren(top)
  if(dates.length)box.append(el('small',dates.join('  ·  ')))
+ if(t.status==='done'){
+  const details=el('details',''),label=el('label','Completion date'),date=el('input',''),error=el('p','')
+  const summary=el('summary','Change completion date')
+  date.type='date';date.max=state.today;date.value=completionDay(t);date.required=true
+  label.append(date);error.setAttribute('role','alert')
+  const apply=el('button','Save date',async()=>{
+   if(!date.reportValidity())return
+   apply.disabled=true
+   try{await correctDay(t,date.value,store);if(current===t)editor.close()}
+   catch{error.textContent='Date unchanged. Check for a Dot conflict or reopen the task.'}
+   finally{apply.disabled=false}
+  })
+  apply.className='primary'
+  details.id='completionEdit';details.append(summary,label,apply,error);box.append(details)
+ }
  if(note)box.append(el('p',note))
  const links=sources(t)
  for(const [index,url] of links.entries()){
@@ -43,36 +58,13 @@ function brief(t,store=state.visibilityStore){
  b.className='resource';b.title=u.href;box.append(b)
  }
 
- if(t.origin==='Messages'&&t.summary&&!t.reviewSource&&!t.manual&&!t.snooze&&t.status==='open'){
-  const preview=el('p','Move only “'+t.summary+'” as an undated open task. The shared task replaces this local suggestion. Future replies won’t close it. No alias, contact, message or link will be sent.')
-  const move=el('button',state.connection.connected?'Move suggestion to Dot':'Connect Dot in Settings to move this suggestion')
-  move.disabled=!state.connection.connected
-  move.onclick=()=>{
-   move.textContent='Confirm move to my private store'
-   move.onclick=async()=>{
-    move.disabled=true
-    try{await desk.call('shareSummary',{id:t.id,rev:t.rev});editor.close()}
-    catch{preview.textContent='Unable to move. Check sync status and reopen the task.'}
-   }
-  }
-  box.append(preview,move)
- }
- if(t.chatKey&&t.origin==='Messages'){
-  if(t.reviewSource)box.append(el('p','The source is unavailable or unreadable. Check Messages before acting.'))
-  box.append(el('p','Suggested from a recent '+(t.group?'group':'direct')+' conversation. The label identifies the chat on this Mac. The time is when the text arrived. Check Messages before acting.'))
-  if(state.monitor.mode!=='off'&&!state.monitor.excluded.includes(t.chatKey)){
-   box.append(el('button','Exclude this chat from future checks',async()=>{
-    if(await call('monitor',{action:'exclude',value:t.chatKey}))editor.close()
-   }))
-  }
- }
  const actions=el('div','')
  actions.className='taskActions'
  const done=el('button','Close',()=>editor.close())
  done.className='dismiss'
  const remove=el('button','Delete task',()=>{
   const confirm=$('#confirmDelete'),keep=$('#keepTask'),erase=$('#deleteNow')
-  $('#deleteText').textContent=t.title
+  $('#deleteText').textContent=card?.title||t.title
   $('#deleteScope').textContent=t.cloud?
    'This removes it from all lists and queues deletion in your shared store. You can’t undo this here.':
    t.origin==='Messages'?'Dismiss this suggestion on this Mac. The conversation in Messages stays unchanged.':

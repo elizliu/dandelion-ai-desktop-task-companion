@@ -1,120 +1,145 @@
-function gate(){
- if(!state.started&&state.open&&!$('#dot').open&&!$('#welcome').open)$('#welcome').showModal()
+let welcomed=false,finishingSetup=false,reviewKey='',decision
+function describeConnection(d){
+ const problem={
+  'Authentication failed':'Sign in again with a valid store token.',
+  'Keychain unavailable':'Unlock your Mac’s keychain and try again.',
+  'Invalid connection':'Check your HTTPS address and token.',
+  'Store changed':'Reconnect to the original store.',
+  'Invalid store':'Check the format of the task store.',
+  'Revision changed':'The store changed. Review the latest version.',
+  'Offline or unavailable':'The store is unreachable. Check your connection.',
+  'Debriefs unsupported':'This store doesn’t support meeting notes.',
+  'Bridge · stale':'No recent update from Dot. Check your Mac connector.'
+ }[d.status]||(/^Bridge offline/.test(d.status)?'Can’t read the bridge. Check the connector and file access.':
+  /^Could not pause/.test(d.status)?'Disconnect failed. Stop the connector before trying again.':'')
+ const count=d.conflicts.length
+ const waiting=Math.max(0,d.pending-count)
+ const summary=problem?'Check connection':count?count+' conflict'+(count===1?'':'s'):!d.connected?d.last?'Disconnected':'Not connected':waiting?waiting+' pending':'Connected'
+ const detail=(d.connected?(d.bridge?'Connected · Local bridge':'Connected · Private HTTPS store'):d.status==='Local only'||!d.status?'Not connected':d.status)
+ return {problem,summary,detail,waiting}
+}
+function showConflicts(d){
+ const items=d.conflicts
+ const key=JSON.stringify(items.map(i=>i.token))
+ if(key===reviewKey)return
+ reviewKey=key
+ const review=$('#review')
+ if($('#discard').open){$('#discard').close();decision=null}
+ review.hidden=!items.length
+ if(review.hidden)review.open=false
+ const noun=items.some(i=>i.type==='debrief')?'':'task '
+ $('#reviewLabel').textContent='Review '+items.length+' '+noun+'conflict'+(items.length===1?'':'s')
+ $('#conflicts').replaceChildren(...items.map(item=>{
+  const card=el('details',''),head=el('summary',item.local.title||item.store?.title||'Removed record')
+  head.append(el('small','Dot · '+(item.store?.status||'unavailable')+'   /   Yours · '+item.local.status))
+  card.append(head)
+  for(const [name,t] of [['Dot’s version',item.store],['Your pending edit',item.local]]){
+   card.append(el('strong',name),el('p',t?[t.title,t.status,t.date&&'Due '+t.date,t.next&&'Next '+t.next,t.snooze&&'Snoozed to '+t.snooze,t.completedDay&&'Completed '+t.completedDay,t.note].filter(Boolean).join('\n'):'No current record'))
+  }
+  card.append(el('button','Keep pending',()=>{card.open=false;head.focus()}),
+   el('button','Discard my edit…',()=>{
+    decision={id:item.id,token:item.token}
+    $('#discardText').textContent=item.local.title||'This record'
+    $('#discard').showModal()
+   }))
+  return card
+ }))
 }
 function showSetup(s){
- const d=s.connection
- $('#alertStatus').textContent=s.alerts
+ $('#importsPage').hidden=!s.importAvailable
+ const d=s.connection,{problem,summary,detail,waiting}=describeConnection(d)
+ function row(id,value,issue=false){
+  $('#'+id+'State').textContent=value
+  $('#'+id+' .issue').hidden=!issue
+ }
+ row('setup',summary,!!problem||d.conflicts.length>0)
+ const failed=/failed|unavailable/i.test(s.discoveryAlerts||'')||!!s.hours&&/failed|unavailable/i.test(s.alerts)
+ row('alertsPage',failed?'Check delivery':s.quiet?'Paused':!s.hours?'New discoveries on':s.hours===24?'Daily':'Every '+s.hours+' hours',failed)
+ row('lookPage',s.quiet?'Quiet mode':s.bow?'Blue bow':'Scarf')
+ $('#alertStatus').textContent=[s.discoveryAlerts,s.hours?s.alerts:'Scheduled reminders off'].filter(Boolean).join(' · ')
  $('#connection').textContent=(d.connected?'Dot · '+d.status:s.started?'Disconnected · cached':'Pairing required')+(d.pending?' · '+d.pending+' pending':'')
- $('#setup').textContent=d.connected?'Dot settings':'Connect my Dot'
- const status=$('#dotStatus')
- status.hidden=!d.connected
- status.classList.toggle('problem',/offline|failed|unavailable|stale|conflict|could not/i.test(d.status))
- status.textContent=(d.bridge&&d.status==='Bridge · updated'?'Local bridge connected':d.status)+
-  (d.last?(d.bridge?' · Files updated ':' · Last read ')+new Date(d.last).toLocaleString():'')+(d.pending?' · '+d.pending+' pending':'')
- $('#resumeHint').hidden=!s.started
- $('#localBridge').classList.toggle('resume',s.started)
- if(!$('#localBridge').classList.contains('matched'))$('#checkHeading').textContent=s.started?'Check the existing bridge':'Return to DandeLion'
- $('#restartGuide').textContent=s.started?'Back to reconnect':'Back to instructions'
- $('#localBridge').hidden=s.started&&!d.bridge
- $('#advanced').hidden=s.started&&d.bridge
- if(s.started&&!d.bridge&&!d.connected)$('#advanced').open=true
- $('#dotTitle').textContent=d.connected?'Dot connection':s.started?'Reconnect my Dot':'Connect my Dot'
- $('#syncHelp').textContent=d.conflicts.length?'Review the conflicting changes above before disconnecting.':
-  d.status.includes('Could not pause')?'Stop the connector, then try disconnecting again.':
-  d.bridge?(d.status.includes('offline')||d.status.includes('stale')?'Ask Dot to refresh the same bridge, then choose Sync now. Cached edits stay on this Mac.':
-   d.pending?'Edits are waiting for your connector. Ask Dot to check write access and process the queue.':
-   'This Mac read your local files. Only your connector can keep them current and deliver edits to Dot.'):
-  d.status==='Synced'?'Your private store responded. Confirm with Dot that it uses this same store.':
-  'Check your network and store access, then choose Sync now. To replace an expired token, reconnect to the same endpoint.'
+ $('#dotSummary').classList.toggle('issue',!!problem)
+ $('#dotStatus').textContent=problem?(d.connected?'Check connection':'Connection failed'):detail
+ $('#syncTime').textContent=d.last?(d.bridge?'Last Dot sync · ':'Last read · ')+new Date(d.last).toLocaleString():''
+ $('#syncHelp').textContent=[problem,waiting?waiting+' pending. '+(d.connected?'Waiting for confirmation.':'Reconnect to the same store.'):''].filter(Boolean).join(' ')
+ for(const id of ['syncTime','syncHelp'])$('#'+id).hidden=!$('#'+id).textContent
  $('#configure').hidden=d.connected;$('#connected').hidden=!d.connected
- $('#conflicts').replaceChildren(...d.conflicts.map(t=>{
-  const box=el('div','')
-  box.append(el('p','Store version shown. Your pending edit — '+[t.title,t.date,t.note,t.status].filter(Boolean).join(' · ')),
-    el('button','Discard this edit and use store',()=>call('remote',t.id)))
-  return box
- }))
  $('#finish').textContent=d.connected?'View tasks':s.started?'Back to settings':'Back'
- if(s.started&&$('#welcome').open)$('#welcome').close()
- gate()
+ showConflicts(d)
+ if(!s.started&&d.connected&&d.last&&!finishingSetup){
+  finishingSetup=true;call('started').finally(()=>finishingSetup=false)
+ }
+ if(!welcomed&&!s.started&&!d.connected&&s.open&&!$('dialog[open]')){
+  welcomed=true;$('#welcome').showModal()
+ }
 }
 addEventListener('DOMContentLoaded',()=>{
  if(pet)return
- const dot=$('#dot')
- async function copy(bridge){
-  const text=$(bridge?'#bridgePrompt':'#prompt')
-  const hint=$(bridge?'#copyHint':'#copy')
-  try{
-   await navigator.clipboard.writeText(text.value)
-   hint.textContent=bridge?'Copied · paste in Dot':'HTTPS prompt copied'
-  }catch{
-   text.closest('details').open=true
-   text.focus();text.select()
-   hint.textContent='Press ⌘C to copy'
-  }
+ const dot=$('#dot'),prefs=$('#prefs')
+ let importPlan
+ $('#reviewImport').onclick=async()=>{
+  importPlan=await call('importReview')
+  $('#importMessage').textContent=''
+  if(!importPlan){$('#importMessage').textContent='No unchanged batch could be verified. Nothing changed.';return}
+  const {restore,count}=importPlan
+  $('#undoHeading').textContent=(restore?'Restore ':'Remove ')+count+' local '+(count===1?'copy':'copies')+'?'
+  $('#undoInfo').textContent=restore?'Return the archived copies to this Mac. Dot stays unchanged.':'Only exact matches in the original import order will move to a recoverable archive on this Mac. The original list and Dot stay unchanged.'
+  $('#confirmImport').textContent=restore?'Restore copies':'Undo imported tasks'
+  $('#undoImport').showModal()
  }
- $('#copyBridge').onclick=()=>copy(true)
- let revision=0
- function clearResults(){
-  revision++
-  $('#checkHeading').textContent=state.started?'Check the existing bridge':'Return to DandeLion'
-  $('#localBridge').classList.remove('matched')
-  $('#bridgeResult').hidden=$('#httpsResult').hidden=true
-  $('#connectBridge').disabled=$('#connect').disabled=true
+ $('#cancelImport').onclick=()=>$('#undoImport').close()
+ $('#confirmImport').onclick=async()=>{
+  $('#confirmImport').disabled=true
+  const ok=await call('importUndo',importPlan)
+  $('#importMessage').textContent=ok?(importPlan.restore?'Copies restored.':'Copies archived. Review again to restore.'):'Nothing changed. Review the import again.'
+  $('#confirmImport').disabled=false;$('#undoImport').close()
  }
- async function check(bridge,confirm=false){
-  clearResults()
-  const version=revision
-  const box=$(bridge?'#bridgeResult':'#httpsResult')
-  const button=$(bridge?'#connectBridge':'#connect')
-  const retry=$(bridge?'#testBridge':'#testDot')
-  const message=box.querySelector('p')
-  if(bridge){$('#advanced').open=false;$('#copyHint').textContent=''}
-  box.hidden=false
-  box.classList.remove('problem')
-  message.textContent=confirm?'Connecting…':'Checking…'
-  const action=confirm?(bridge?'connectBridge':'connect'):(bridge?'testBridge':'test')
-  const ok=await call(action,bridge?undefined:credentials())
-  const latest=await call('get')
-  if(version!==revision||!dot.open)return
-  const d=latest?.connection
-  if(confirm&&d?.connected){
-   $('#token').value=''
-   clearResults()
-   dot.scrollTop=0
-   $('#dotTitle').focus()
-   return
-  }
-  const passed=!!(ok&&!confirm&&d)
-  box.classList.toggle('problem',!passed)
-  message.textContent=passed?d.status+'\nConnect only if the ID and count match Dot’s reply.':
-   bridge?(confirm?'Files changed or could not be saved. Test again before connecting.':
-    'Bridge offline. Ask Dot to check both files, their permissions and the store ID in CONNECT.md. Then retry here.'):
-   (d?.status||'Unavailable')+'. Check the private adapter URL, token and store ID, then retry.'
-  if(bridge&&passed)$('#localBridge').classList.add('matched')
-  retry.textContent=passed?(bridge?'Test local files':'Test connection'):'Try again'
-  button.disabled=button.hidden=!passed
-  if(bridge&&passed){$('#checkHeading').textContent='Check your store';dot.scrollTop=0;button.focus()}
-  else box.scrollIntoView({block:'nearest'})
+ const pages={importsPage:'importsPane',alertsPage:'alertsPane',lookPage:'lookPane'}
+ let section
+ function page(id){
+  const old=section
+  section=id
+  for(const [key,pane] of Object.entries(pages))$('#'+pane).hidden=key!==id
+  $('#settingsList').hidden=!!id
+  $('#prefsTitle').textContent=id?$('#'+id+' span').textContent:'Settings'
+  prefs.scrollTop=0
+  if(prefs.open)(id?$('#prefsTitle'):$('#'+old))?.focus()
  }
- $('#restartGuide').onclick=()=>{clearResults();call('forgetTest');$(state.started?'#testBridge':'#copyBridge').focus()}
- $('#testBridge').onclick=()=>check(true)
- $('#connectBridge').onclick=()=>check(true,true)
+ for(const key in pages)$('#'+key).onclick=()=>page(key)
+ $('#settings').onclick=()=>{page();prefs.showModal()}
+ $('#back').onclick=()=>section?page():prefs.close()
+ prefs.oncancel=e=>{if(section){e.preventDefault();page()}}
+ $('#keepEdit').onclick=()=>$('#discard').close()
+ $('#discardEdit').onclick=async()=>{
+  const token=decision
+  $('#discardEdit').disabled=true
+  const ok=await call('remote',token)
+  $('#discardEdit').disabled=false
+  $('#discard').close()
+  if(!ok)$('#dotStatus').textContent='Edit kept. Check the latest versions and try again.'
+ }
+ $('#discard').onclose=()=>{decision=null}
+ function openDot(){dot.showModal();dot.scrollTop=0}
+ $('#copyBridge').onclick=async()=>{try{await navigator.clipboard.writeText($('#bridgePrompt').value);$('#copyBridge').textContent='Copied'}catch{$('#bridgePrompt').focus();$('#bridgePrompt').select()}}
+ $('#testBridge').onclick=async()=>{
+  $('#connectBridge').disabled=true;$('#connect').disabled=true
+  if(await call('testBridge'))$('#connectBridge').disabled=false
+  dot.scrollTop=0
+ }
+ $('#connectBridge').onclick=async()=>{await call('connectBridge');$('#connectBridge').disabled=true}
  const credentials=()=>({endpoint:$('#endpoint').value.trim(),token:$('#token').value.trim()})
- $('#welcome').oncancel=e=>{e.preventDefault();call('toggle')}
- $('#welcome').onclose=gate
- $('#begin').onclick=()=>{$('#welcome').close();dot.showModal();dot.scrollTop=0}
- $('#setup').onclick=()=>{dot.showModal();dot.scrollTop=0}
- $('#finish').onclick=()=>{
-  dot.close()
-  if(state.connection.connected&&$('#prefs').open)$('#prefs').close()
+ $('#welcome').oncancel=e=>e.preventDefault()
+ $('#begin').onclick=()=>{$('#welcome').close();openDot()}
+ $('#setup').onclick=()=>openDot()
+ $('#finish').onclick=()=>dot.close()
+ dot.onclose=()=>{for(const box of dot.querySelectorAll('details'))box.open=false;$('#connectBridge').disabled=true;$('#token').value='';$('#connect').disabled=true;call('forgetTest');if(!state.started&&!state.connection.connected&&state.open){welcomed=false;showSetup(state)}}
+ $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText($('#prompt').value);$('#copy').textContent='Copied'}catch{$('#prompt').focus();$('#prompt').select()}}
+ $('#endpoint').oninput=$('#token').oninput=()=>$('#connect').disabled=true
+ $('#testDot').onclick=async()=>{
+  $('#connectBridge').disabled=true;$('#connect').disabled=true;$('#dotStatus').textContent='Checking…'
+  if(await call('test',credentials()))$('#connect').disabled=false
+  dot.scrollTop=0
  }
- dot.onclose=()=>{gate();clearResults();$('#copyHint').textContent='';$('#advanced').open=state.started&&!state.connection.bridge&&!state.connection.connected;$('#token').value='';call('forgetTest')}
- $('#copy').onclick=()=>copy(false)
- $('#endpoint').oninput=$('#token').oninput=clearResults
- $('#testDot').onclick=()=>check(false)
- $('#connect').onclick=()=>check(false,true)
- $('#disconnect').onclick=async()=>{
-  clearResults();await call('disconnect');dot.scrollTop=0
- }
- $('#refresh').onclick=()=>call('refresh')
+ $('#connect').onclick=async()=>{await call('connect',credentials());$('#token').value='';$('#connect').disabled=true}
+ for(const id of ['disconnect','refresh'])$('#'+id).onclick=()=>call(id)
 })

@@ -1,15 +1,14 @@
 {
   "name": "dandelion",
   "productName": "DandeLion",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "test": "node --test test.js *.test.js",
     "build": "node build.cjs",
-    "test:app": "node verify.cjs",
-    "test:ui": "node build.cjs --qa && node verify.cjs --qa"
+    "test:app": "node verify.cjs"
   },
   "devDependencies": {
     "@electron/fuses": "2.1.3",

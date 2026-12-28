@@ -7,27 +7,27 @@ const events=['display-added','display-removed','display-metrics-changed']
 async function harness(){
  const screen=new EventEmitter(),powerMonitor=new EventEmitter(),app=new EventEmitter()
  const windows=[],timers=new Set()
- const stats={writes:0,stops:0,placements:0}
+ const stats={writes:0,placements:0}
  const handlers={}
  let started
- Object.assign(app,{getPath:()=>'/synthetic',setPath(){},getLoginItemSettings:()=>({}),dock:{hide(){}},whenReady:()=>({then:f=>{started=f()}}),
+ Object.assign(app,{getPath:()=>'/synthetic',setPath(){},dock:{hide(){}},whenReady:()=>({then:f=>{started=f()}}),
  exit(){assert(app.quitting);assert.equal(screen.listenerCount(events[0]),0);stats.exited=true}})
  screen.getPrimaryDisplay=screen.getDisplayNearestPoint=()=>({workArea:{x:0,y:0,width:1200,height:800}})
  class BrowserWindow extends EventEmitter{
   constructor(){
    super();windows.push(this)
-   this.contents=Object.assign(new EventEmitter(),{setWindowOpenHandler(){},isDestroyed:()=>!!this.gone,isLoading:()=>true,send(){}})
+   this.contents=Object.assign(new EventEmitter(),{setWindowOpenHandler(){},isDestroyed:()=>!!this.gone,isLoading:()=>true,isCrashed:()=>false,send(){}})
   }
   get webContents(){if(this.dead)throw Error('Object has been destroyed');return this.contents}
   isDestroyed(){return !!this.dead}
   setPosition(){if(this.dead||this.gone)throw Error('Object has been destroyed');stats.placements++;this.during?.()}
-  setIgnoreMouseEvents(){} setAlwaysOnTop(){} setVisibleOnAllWorkspaces(){} showInactive(){} loadFile(){}
+  isVisible(){return false} isFocusable(){return false} isFocused(){return false} setIgnoreMouseEvents(){} setAlwaysOnTop(){} setVisibleOnAllWorkspaces(){} showInactive(){} loadFile(){}
  }
  const fake={
-  electron:{app,screen,powerMonitor,BrowserWindow,ipcMain:{handle(){}}},
-  fs:{existsSync:()=>false,mkdtempSync:()=>'/synthetic',writeFileSync(){stats.writes++},renameSync(){}},
-  './connection':()=>({paired:()=>false,active:()=>false,records:()=>[],notes:()=>[],snapshot:()=>({}),action:async()=>{}}),'./conversations':{list:()=>({view:()=>[]})},
-  './watch':{watch:()=>({state:()=>({}),start(){},stop(){stats.stops++}})},
+  electron:{app,screen,powerMonitor,BrowserWindow,ipcMain:{handle(){},on(){}}},
+  fs:{existsSync:f=>String(f).endsWith('discovery-qa.js'),mkdtempSync:()=>'/synthetic',writeFileSync(){stats.writes++},renameSync(){}},
+  './panel-health':{create:()=>({record(){}})},
+  './connection':()=>({records:()=>[],action:async()=>{},paired:()=>true}),
   './smoke':(pet,panel,qa,place)=>Object.assign(handlers,{qa,place})
  }
  vm.runInNewContext(source,{__dirname,require:k=>fake[k]||require(k),
@@ -66,7 +66,6 @@ test('quit, window destruction and direct QA exit detach handlers and timers exa
   if(mode==='direct')qa.exit(0)
   else if(mode==='closed')windows[0].emit('closed')
   else app.emit('before-quit')
-  assert.equal(stats.stops,1)
   if(mode==='direct')assert(stats.exited)
   assert.equal(timers.size,0)
   for(const event of events)assert.equal(screen.listenerCount(event),0)
@@ -76,4 +75,20 @@ test('quit, window destruction and direct QA exit detach handlers and timers exa
   windows[1].emit('closed');app.emit('before-quit')
   assert.deepEqual(stats,before)
  }
+})
+test('production panel restores native input and focus without reloading or changing the draft',()=>{
+ const actions=[],panel={visible:true,focusable:false,ignoring:true,
+  isVisible(){return this.visible},hide(){actions.push('hide');this.visible=false},
+  setIgnoreMouseEvents(value){this.ignoring=value;actions.push('mouse')},
+  isFocusable(){return this.focusable},setFocusable(value){this.focusable=value;actions.push('enable')},
+  show(){actions.push('show');this.visible=true},focus(){actions.push('focus')},
+  webContents:{focus(){actions.push('content')}}
+ }
+ const text=source.slice(source.indexOf('function showPanel('),source.indexOf('function toggle('))
+ const show=vm.runInNewContext(text+';showPanel',{panel,test:false,ready:()=>true})
+ show(true)
+ assert.deepEqual(actions,['hide','mouse','enable','show','focus','content'])
+ assert(panel.visible&&panel.focusable&&!panel.ignoring)
+ actions.length=0;show(false)
+ assert.deepEqual(actions,['mouse','show','focus','content'])
 })

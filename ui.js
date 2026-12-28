@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s),pet=location.hash==='#pet',lion=$('#lion')
-let state,tab=-1,current,timeout
+let state,tab=-1,current,timeout,lastOpen=false,newKey="",knownUnread=new Set(),toastItems=new Set()
 const call=(a,v)=>desk.call(a,v).catch(e=>{
  $('output').hidden=false;$('output').textContent=e.message;setTimeout(()=>$('output').hidden=true,4000)
 })
@@ -28,6 +28,29 @@ function todayOrder(a,b){
  return Number(a.status==='done')-Number(b.status==='done')||
   Number(!!b.urgent)-Number(!!a.urgent)||due(a).localeCompare(due(b))
 }
+function correctDay(t,day,store){
+ const {id,rev,updated,cloud}=t
+ return desk.call('completionDay',{id,rev,updated,cloud,previous:completionDay(t),day,store})
+}
+let dragged
+function dropDay(node,day){
+ if(!day||day>state.today)return
+ node.ondragover=e=>{
+  if(!dragged||completionDay(dragged.task)===day)return
+  e.preventDefault();e.dataTransfer.dropEffect='move';node.classList.add('dropDay')
+ }
+ node.ondragleave=()=>node.classList.remove('dropDay')
+ node.ondrop=async e=>{
+  e.preventDefault();node.classList.remove('dropDay')
+  const item=dragged;dragged=null
+  if(!item||day===completionDay(item.task))return
+  try{await correctDay(item.task,day,item.store)}
+  catch{
+   $('output').hidden=false;$('output').textContent='Date unchanged. Review the latest task and Dot conflicts.'
+   setTimeout(()=>$('output').hidden=true,4000)
+  }
+ }
+}
 let renderedTab, boardKey, pressing=false, deferred=false
 if(!pet){
  // Keep the pressed target in place through click dispatch, even if its record updates.
@@ -44,6 +67,7 @@ if(!pet){
  window.addEventListener('pointermove',e=>{if(!e.buttons)release()})
 }
 function render(s){
+ const newlyOpened=s.open&&!lastOpen;lastOpen=!!s.open
  state=s;document.body.classList.toggle('quiet',s.quiet)
  const active=s.tasks.filter(t=>t.status==='open'&&t.kind!==6)
  const urgent=active.filter(t=>['Today','Overdue','Check in','Reply needed','Urgent'].includes(t.hint)).length
@@ -51,8 +75,7 @@ function render(s){
  lion.classList.toggle("face-left",s.faceLeft)
  motion(s);lion.hidden=false;lion.classList.toggle('awake',s.open);lion.classList.toggle('bow',s.bow)
  $('b').textContent=urgent||''
- if(s.open)$('#fresh').hidden=true
- if(s.effect==='new'&&!s.open)$('#fresh').hidden=false
+ $('#fresh').hidden=!(s.newCount&&!s.open)
  if(s.effect){
  clearTimeout(timeout);lion.classList.remove('wake','bounce','new','sleep')
  if(!s.quiet&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -91,7 +114,12 @@ function render(s){
    const add=el('button','+',()=>edit({title:'',kind:[3,6].includes(i)?i:0,date:i===6?'':horizon(state.today).start[i]||state.today,status:'open'}))
    add.setAttribute('aria-label','Add task to '+names[i]);head.append(add)
   }
-  group.append(head,list)
+  if(i===3||i===6){
+   // Keep the title and gutter in the same native scroll container as the rows.
+   group.className='sidePane';list.tabIndex=0
+   list.setAttribute('aria-label',names[i])
+   list.append(head);group.append(list)
+  }else group.append(head,list)
   ;(i===3||i===6?right:left).append(group)
  }
  renderedTab=tab
@@ -104,36 +132,46 @@ function render(s){
  const chronological=(a,b)=>Number(a.status==='done')-Number(b.status==='done')||orderDate(a).localeCompare(orderDate(b))||
    (i>=8?String(a.id||'').localeCompare(String(b.id||'')):0)
  for(const t of s.tasks.filter(t=>t.views.includes(i)).sort(i===7?newestDone:i===0?todayOrder:chronological)){
- const old=t.id&&prior.get(t.id),stamp=JSON.stringify([s.today,s.visibilityStore,t])
+ const card=null,title=t.title
+ const old=t.id&&prior.get(t.id),stamp=JSON.stringify([s.today,s.visibilityStore,t,card])
  if(i!==7&&old&&old._stamp===stamp){nodes.push(old);continue}
  const row=el('article',''),info=el('div','')
  row.dataset.id=t.id;row._stamp=stamp
- const button=(title,patch,help)=>{const b=el('button',title,()=>call('edit',{...t,...patch}));b.title=help||title;b.setAttribute('aria-label',b.title+' '+t.title);return b}
+ const button=(title,patch,help)=>{const b=el('button',title,()=>call('edit',{...t,...patch}));b.title=help||title;b.setAttribute('aria-label',b.title+' '+title);return b}
  const finished=t.status==='done'
  if(finished)row.className='finished'
  if(i!==6||finished)row.append(button(finished?'✓':'○',{status:finished?'open':'done'},finished?'Reopen':'Complete'))
- const meta=el('small',[t.reviewSource?'Check source':'',finished&&i===3?'Completed'+(completionDay(t)?' '+shortDate(completionDay(t)):''):'',t.snooze?'Snoozed to '+shortDate(t.snooze):'',t.next?'Next '+shortDate(t.next):'',t.date?(!finished&&t.date<s.today?'Overdue · ':'Due ')+shortDate(t.date):'',i===6?t.note:''].filter(Boolean).join(' · '))
+ const meta=el('small',[card?.meta,t.reviewSource?'Check source':'',finished&&i===3?'Completed'+(completionDay(t)?' '+shortDate(completionDay(t)):''):'',t.snooze?'Snoozed to '+shortDate(t.snooze):'',t.next?'Next '+shortDate(t.next):'',t.date?(!finished&&t.date<s.today?'Overdue · ':'Due ')+shortDate(t.date):'',i===6?t.note:''].filter(Boolean).join(' · '))
  if(i===7){
  const date=completionDay(t)
  if(date!==lastDay){
   const heading=el('h3',date?new Date(date+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}):'Completion date unknown')
-  heading.dataset.day=date;nodes.push(heading);lastDay=date
+  heading.dataset.day=date;dropDay(heading,date);nodes.push(heading);lastDay=date
  }
+ row.draggable=true
+ row.title='Drag to another completion date or open for a date picker'
+ row.ondragstart=e=>{
+  dragged={task:t,store:s.visibilityStore}
+  e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-dandelion-day','move')
+ }
+ row.ondragend=()=>{dragged=null;document.querySelectorAll('.dropDay').forEach(n=>n.classList.remove('dropDay'))}
+ dropDay(row,date)
  meta.textContent=''
  }else if(t.hint==='Overdue')meta.className='hot'
- info.append(el('button',t.title,()=>brief(t,s.visibilityStore)),meta);row.append(info)
+ info.append(el('button',title,()=>brief(t,s.visibilityStore)),meta);row.append(info)
  if(i===6&&!finished)row.append(button('Pursue',{kind:0,next:s.today}),button('Pass',{status:'dismissed'}))
  else if(i!==7){
   const action=finished?moveDoneButton(t,s.visibilityStore):el('button','',()=>call('snooze',{id:t.id,cloud:!!t.cloud}))
   action.replaceChildren(el('span','↗︎'),el('span',finished?'Dismiss':'Snooze'))
   action.classList.add('rowAction')
   action.title=finished?'Dismiss from Overview · Keep in Done':'Snooze +1 day'
-  action.setAttribute('aria-label',action.title+' '+t.title)
+  action.setAttribute('aria-label',action.title+' '+title)
   row.append(action)
  }
  nodes.push(row)
  }
  if(!nodes.length)nodes.push(el('p','Nothing here for now.'))
+ if(i===3||i===6)nodes.unshift(list.querySelector(':scope > h2'))
  const keep=new Set(nodes)
  for(const child of [...list.children])if(!keep.has(child))child.remove()
  nodes.forEach((node,j)=>{if(list.children[j]!==node)list.insertBefore(node,list.children[j]||null)})
@@ -143,29 +181,48 @@ function render(s){
  }
  for(const k of ['quiet','bow','login'])$('#'+k).checked=s[k]
  for(const k of ['start','end','hours'])$('#'+k).value=s[k]
- const monitor=s.monitor,on=monitor.mode==='on',off=monitor.mode==='off'
- $('#targeted').hidden=!off
- $('#watchOff').hidden=$('#watchPause').hidden=off
- $('#watchScan').hidden=!on
- $('#watchPause').textContent=on?'Pause':'Resume'
- $('#watchOn').textContent=off?'Monitor all chats':'Save names and resume'
- $('#watchOn').hidden=!off&&!$('#myNames').dataset.dirty
- if(!off&&document.activeElement!==$('#myNames')&&!$('#myNames').dataset.dirty)$('#myNames').value=monitor.names
- const checked=monitor.last?' · Last checked '+new Date(monitor.last).toLocaleString():''
- $('#watchStatus').textContent=off?'All chats off':
-  (on?(monitor.failed?'Unavailable · check Mac access or database compatibility. Will retry':monitor.running?'Checking all chats…':'All chats on'):'Paused')+checked+
-  ' · '+monitor.count+' checked · '+monitor.unreadable+' unreadable or skipped'+(monitor.gap?' · Gap over 48 hours. Older texts skipped.':'')
- $('#excluded').replaceChildren(...monitor.excluded.map(id=>el('button','Include chat '+id.slice(0,5).toUpperCase()+' again',()=>call('monitor',{action:'include',value:id}))))
- $('#last').textContent=s.chats.length?s.chats.length+' selected · clears on quit':'Off · no chats selected'
- $('#chats').replaceChildren(...s.chats.map(c=>{
-  const row=el('div','')
-  row.append(el('p',c.alias+' · '+c.status))
-  if(c.paused)row.append(el('button','Retry',()=>call('resumeChat',c.id)))
-  row.append(el('button','Stop',()=>call('stopChat',c.id)))
-  return row
- }))
  showSetup(s)
+ renderDiscoveries(s,newlyOpened)
 }
+function renderDiscoveries(s,newlyOpened){
+ const items=s.newItems||[],dialog=$('#discoveries'),button=$('#newDiscoveries')
+ button.hidden=!items.length;button.textContent='New · '+items.length
+ if(!s.open&&dialog.open)dialog.close()
+ const keys=new Set(items.map(x=>x.key))
+ if(!s.open||newlyOpened)toastItems.clear()
+ else for(const item of items)if(!knownUnread.has(item.key))toastItems.add(item.key)
+ knownUnread=keys
+ for(const key of toastItems)if(!keys.has(key))toastItems.delete(key)
+ const key=JSON.stringify(items)
+ if(key!==newKey){
+  newKey=key
+  $('#newSummary').textContent=items.length===1?'Dot found one new item.':items.length+' new items since your last review.'
+  $('#newList').replaceChildren(...items.map(item=>{
+   const row=el('article',''),body=el('div',''),heading=el('strong',item.title)
+   const meta=el('small',[item.category,item.date?'Due '+shortDate(item.date):'No date',item.source,item.foundAt?'Found '+new Date(item.foundAt).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'',item.status==='done'?'Completed':''].filter(Boolean).join(' · '))
+   body.append(heading,meta)
+   row.append(body)
+   const view=el('button',item.available?'View task':'Reconnect to view',()=>{
+    const task=state.tasks.find(t=>t.cloud&&t.id==='dot/'+item.id&&state.visibilityStore===item.store)
+    if(task){dialog.close();brief(task,state.visibilityStore)}
+   })
+   view.disabled=!item.available;row.append(view);return row
+  }))
+ }
+ if(!items.length&&dialog.open)dialog.close()
+ if(s.open&&newlyOpened&&items.length&&!$('dialog[open]')){toastItems.clear();dialog.showModal()}
+ if(dialog.open)toastItems.clear()
+ renderToast(items,s.open)
+}
+function renderToast(items,open){
+ const rows=items.filter(x=>toastItems.has(x.key)),opps=rows.filter(x=>x.kind===6).length,tasks=rows.length-opps
+ const label=[tasks&&tasks+' new '+(tasks===1?'task':'tasks'),opps&&opps+' new '+(opps===1?'opportunity':'opportunities')].filter(Boolean).join(' and ')
+ const toast=$('#newToast')
+ toast.hidden=!open||!rows.length||!!state.quiet
+ $('#newToastMessage').textContent=label
+
+}
+
 function edit(t){
  $('#editError').hidden=true;$('#brief').hidden=true;$('#edit').hidden=false
  $('#edit h2').textContent=t.id?'Edit task':'Add task'
@@ -177,11 +234,42 @@ function edit(t){
  if(!$('#editor').open)$('#editor').showModal()
  f.title.focus()
 }
+let cancelDrag
 if(pet){
  let p
- lion.onpointerdown=e=>{if(e.button!==0)return;lion.setPointerCapture(e.pointerId);p=[e.clientX,e.clientY,false];call('start',{x:e.clientX,y:e.clientY})}
- lion.onpointermove=e=>{if(p&&(p[2]||Math.hypot(p[0]-e.clientX,p[1]-e.clientY)>4)){p[2]=true;call('move',{x:e.clientX,y:e.clientY})}}
- lion.onpointerup=e=>{if(p){if(!p[2])lion.onpointermove(e);call('stop');if(!p[2])call('toggle');p=null}}
+ cancelDrag=()=>{
+  if(!p)return
+  const id=p.id
+  p=null
+  if(lion.hasPointerCapture(id))lion.releasePointerCapture(id)
+  call('stop')
+ }
+ lion.onpointerdown=e=>{
+  if(e.button!==0||p)return
+  lion.setPointerCapture(e.pointerId)
+  p={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false}
+  call('start',{x:p.x,y:p.y})
+ }
+ function track(e){
+  if(p.moved||Math.hypot(p.x-e.clientX,p.y-e.clientY)>4){
+   p.moved=true
+   call('move',{x:e.clientX,y:e.clientY})
+  }
+ }
+ lion.onpointermove=e=>{
+  if(!p||e.pointerId!==p.id)return
+  if(!(e.buttons&1))return cancelDrag()
+  track(e)
+ }
+ lion.onpointerup=e=>{
+  if(!p||e.pointerId!==p.id||e.button!==0)return
+  if(!p.moved)track(e)
+  const click=!p.moved
+  cancelDrag()
+  if(click)call('toggle')
+ }
+ lion.onpointercancel=lion.onlostpointercapture=e=>{if(p?.id===e.pointerId)cancelDrag()}
+ window.addEventListener('blur',cancelDrag)
  lion.onclick=e=>{if(!e.detail)call('toggle')}
 }else{
  $('#quickDate').oninput=e=>{e.target.dataset.edited='true'}
@@ -216,25 +304,18 @@ if(pet){
  }
  $('#cancel').onclick=()=>current?.id?brief(current):$('#editor').close()
  $('#editor').oncancel=e=>{if(current?.id&&!$('#edit').hidden){e.preventDefault();brief(current)}}
- $('#settings').onclick=()=>$('#prefs').showModal()
- $('#back').onclick=()=>$('#prefs').close()
  $('#close').onclick=()=>call('toggle')
  $('#hide').onclick=()=>{$('#prefs').close();call('hide')}
- $('#myNames').oninput=()=>{$('#myNames').dataset.dirty='yes';$('#watchOn').hidden=false}
- $('#watchOn').onclick=()=>{
-  delete $('#myNames').dataset.dirty;$('#contact').value='';$('#alias').value=''
-  call('monitor',{action:'enable',value:$('#myNames').value})
+ $('#newDiscoveries').onclick=()=>{if(state.newItems?.length&&!$('dialog[open]')){toastItems.clear();renderToast(state.newItems,state.open);$('#discoveries').showModal()}}
+ $('#viewNewToast').onclick=()=>$('#newDiscoveries').click()
+ $('#dismissNewToast').onclick=()=>{toastItems.clear();renderToast(state.newItems,state.open)}
+ $('#laterNew').onclick=$('#laterNewFooter').onclick=()=>$('#discoveries').close()
+ $('#seenNew').onclick=async()=>{
+  const keys=(state.newItems||[]).map(x=>x.key)
+  $('#seenNew').disabled=true
+  try{const result=await call('seenNew',keys);if(result)$('#discoveries').close()}
+  finally{$('#seenNew').disabled=false}
  }
- $('#watchPause').onclick=()=>call('monitor',{action:state.monitor.mode==='on'?'pause':'resume'})
- $('#watchScan').onclick=()=>call('monitor',{action:'refresh'})
- $('#watchOff').onclick=()=>{delete $('#myNames').dataset.dirty;$('#myNames').value='';call('monitor',{action:'off'})}
- $('#check').onclick=async()=>{
-  const person=$('#contact').value.trim(),alias=$('#alias').value
-  if(!person)return
-  try{await desk.call('check',{person,alias});$('#contact').value='';$('#alias').value=''}
-  catch{$('#last').textContent='Check the exact phone or email, duplicate entries and eight-chat limit.'}
- }
- $('#off').onclick=()=>{$('#contact').value='';$('#alias').value='';call('stopAll')}
  $('#login').onchange=e=>call('login',e.target.checked)
  for(const k of ['quiet','bow'])$('#'+k).onchange=e=>call('prefs',{[k]:e.target.checked})
  for(const k of ['hours','start','end'])$('#'+k).onchange=e=>{
@@ -243,4 +324,33 @@ if(pet){
  }
  document.onkeydown=e=>{if(e.key==='Escape'&&!$('dialog[open]'))call('toggle')}
 }
-desk.listen(render);call('get').then(render)
+if(!pet){
+ const healthCounts={wheel:0,pointer:0,click:0}
+ for(const [event,key] of [['wheel','wheel'],['pointerdown','pointer'],['click','click']])
+  window.addEventListener(event,()=>{healthCounts[key]=Math.min(100000,healthCounts[key]+1)},{capture:true,passive:true})
+ desk.onHealthPing(token=>{
+  if(!Number.isSafeInteger(token))return
+  desk.healthPong({token,mainVisible:!$('main').hidden,dialogOpen:!!$('dialog[open]'),pressing,deferred,dragging:!!dragged,rendererVisible:document.visibilityState==='visible',
+   rows:document.querySelectorAll('#board article').length,nav:document.querySelectorAll('nav button').length,...healthCounts})
+  for(const k in healthCounts)healthCounts[k]=0
+ })
+}
+desk.onRestore(()=>{
+ if(pet){cancelDrag();return}
+ pressing=false;dragged=null
+ document.querySelectorAll('.dropDay').forEach(n=>n.classList.remove('dropDay'))
+ if(deferred&&state){deferred=false;render({...state,effect:undefined})}
+ // Never displace a form, open dialog or text selection.
+ if(!$('dialog[open]')&&document.activeElement===document.body)
+  ($('#dates')||$('nav .selected'))?.focus({preventScroll:true})
+})
+desk.listen(({resetPosition,...view})=>{
+ // Only the explicit tray command resets scroll. Never replay on refresh,
+ // display changes, opening a task or a normal hide/show.
+ if(resetPosition&&pet)cancelDrag()
+ render(view)
+ if(resetPosition&&!pet&&tab===-1){
+  for(const list of document.querySelectorAll('#dates,#view3,#view6'))list.scrollTop=0
+ }
+})
+call('get').then(render)

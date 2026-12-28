@@ -4,22 +4,22 @@ Dot is the AI assistant you talk to in your own account. DandeLion needs a priva
 
 ## First connection on a Mac
 
-1. Open DandeLion and choose **Connect my Dot → Copy prompt**. If you see **Press ⌘C to copy**, press those keys while the prompt is selected.
+1. Open DandeLion and choose **Connect my Dot → Local bridge → Copy bridge prompt**. If clipboard access fails, the prompt is selected so you can press **⌘C**.
 2. Switch to your own Dot chat, paste with **⌘V**, and send. If asked for the guide, attach this file from the project folder. Never send your app data folder, messages, passwords, cookies or tokens.
-3. Ask Dot to confirm it can exchange private files with this Mac. Pick the private store you control. Start read-only with fictional data. Approve file creation separately. If Dot cannot access this Mac, you need a trusted connector or the [advanced HTTPS route](#route-b--your-private-https-adapter). If neither exists, setup must wait.
+3. Ask Dot to confirm it can exchange private files with this Mac. Pick the private store you control. Start read-only with fictional data. Approve file creation separately. If Dot cannot access this Mac, you need a trusted connector or the [private HTTPS route](#route-b--your-private-https-adapter). If neither exists, setup must wait.
 4. Wait for Dot to confirm both files are ready and give you the **store ID**, total record count (including closed records and debriefs) and time. Return to DandeLion. Click the lion if the panel closed.
-5. Choose **Test local files**. Compare the ID, count and time. If they differ, choose **Back to instructions** and have Dot check the store. Only choose **Connect local bridge** when the details match. This profile will stay bound to that store.
-6. Look for **Local bridge connected** and choose **View tasks**. This confirms a local read. To check the full connection, ask Dot to add a fictional task in your test store and publish a fresh pair. Choose **Settings → Dot settings → Sync now** and verify that task appears. Only after approving writeback, edit it here and have Dot confirm the change in the store. Check that the pending count clears. Agree separately on how often the connector will run.
+5. Choose **Test local files**. Compare the ID, count and time. If they differ, choose **Back** and have Dot check the store. Only choose **Connect local bridge** when the details match. This profile will stay bound to that store.
+6. Look for **Connected · Local bridge** and choose **View tasks**. This confirms a local read. To check the full connection, ask Dot to add a fictional task in your test store and publish a fresh pair. Choose **Settings → Dot settings → Sync now** and verify that task appears. Only after approving writeback, edit it here and have Dot confirm the change in the store. Check that the pending count clears. Agree separately on how often the connector will run.
 
 ### If setup stops
 
-- **Bridge offline** — Ask Dot to check the path, ownership, permissions, matching files and sequence in Route A. Choose **Try again**. If files changed between testing and confirmation, repeat the comparison.
+- **Bridge offline** — Ask Dot to check the path, ownership, permissions, matching files and sequence in Route A. Choose **Test local files**. If files changed between testing and confirmation, repeat the comparison.
 - **Stale or pending** — The latest files are over 15 minutes old or edits are waiting for the connector. Ask Dot to refresh the pair and check write access. Use **Sync now** to read it. Repeated testing cannot start a missing connector.
 - **Disconnected** — Open **Settings → Connect my Dot**. Test and confirm the same store using the same method. Keep the cache and queue intact. Resolve conflicts before disconnecting. Never delete files to force a connection.
 
 **Offline and upgrades.** A successful previous sync lets you reopen the cached list without a network connection. The desktop checks an active connection about once per minute while awake. Disconnected edits wait on the Mac until you use **Settings → Connect my Dot** to test and confirm the same bridge or HTTPS endpoint and store. If a test fails, check permissions, credentials and store identity. Keep the existing cache and outbox intact. Older local-only profiles must pair before access. Their existing records are preserved.
 
-**Data boundary.** Existing local tasks stay local. New tasks created after pairing and edits to shared tasks enter that store's queue. A new debrief is local unless you select sharing. Only an eligible generic Messages suggestion that you explicitly confirm can move to the shared store. Never sync the app profile, message database or logs. Disconnect removes the saved HTTPS token or pauses the file outbox. The private cache and pending work remain bound to that store. Revoke credentials at the issuer as well. Switching accounts in one profile is unsupported.
+**Data boundary.** Existing local tasks stay local. New tasks created after pairing and edits to shared tasks enter that store's queue. A new debrief is local unless you select sharing. DandeLion does not scan Messages. Never upload or sync the app profile, messages or local diagnostic logs. Disconnect removes the saved HTTPS token or pauses the file outbox. The private cache and pending work remain bound to that store. Revoke credentials at the issuer as well. Switching accounts in one profile is unsupported.
 
 ## Route A · Connected Mac
 

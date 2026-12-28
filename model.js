@@ -36,6 +36,9 @@ function apply(tasks,t){
  }
  return [record,...tasks.filter(x=>x.id!==record.id)]
 }
+function seed(){
+ return [['Outline the literature essay',3,5,0],['Reply to Jo about rehearsal',4,0],['Check on room approval',5,1],['Return library books',0,-1],['Summer research fellowship',6,6],['Pack a notebook',0,0]].map(([title,kind,n,next],i)=>apply([],{title,kind,date:day(n),next:next===0?day():'',status:i===5?'done':'open',note:i===4?'Sample research placement · eligibility unverified':'',url:''})[0])
+}
 function reminder(t){
  if(t.status!=='open'||t.snooze>day())return ''
  const d=[t.next,t.date].filter(Boolean).sort()[0]||t.snooze
@@ -46,4 +49,4 @@ function reminder(t){
  if(!d||d>day(t.kind===3?7:1))return ''
  return d<day()?'Overdue':d===day()?'Today':t.kind===3?'Start preparing':'Tomorrow'
 }
-module.exports={completed,day,names,apply,views,reminder}
+module.exports={completed,day,names,apply,views,seed,reminder}

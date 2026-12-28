@@ -19,3 +19,7 @@ bridge/
 snapshot.json
 ack.json
 outbox.json
+
+panel-health.json
+notifications-test.jsonl
+qa-*/

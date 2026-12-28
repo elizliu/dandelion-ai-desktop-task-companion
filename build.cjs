@@ -2,12 +2,9 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
 const {execFileSync}=require('node:child_process')
 const info=require('./package.json')
-const runtime=`main.js horizon.js snooze.js done-only.js queue-cleanup.js model.js messages.js local-scan.js
-watch.js conversations.js sync.js store.js connection.js bridge.js alerts.js setup.js notes.js
-debrief.js geometry.js preload.js index.html style.css ui.js brief.js animation.js wake.png
-chase.png reach.png blink.png hop.png tuft.png flow.png cub.png smoke.js CREDITS.md CONNECT.md`.split(/\s+/)
-const qaFiles=['launch.js','layout-smoke.js','stress.js','watch-fixture.js']
-const qa=process.argv.includes('--qa')
+const runtime=`main.js horizon.js snooze.js done-only.js queue-cleanup.js model.js discoveries.js panel-health.js sync.js store.js connection.js bridge.js alerts.js setup.js notes.js debrief.js corrections.js geometry.js preload.js index.html style.css ui.js brief.js animation.js wake.png chase.png reach.png blink.png hop.png tuft.png flow.png cub.png smoke.js CREDITS.md CONNECT.md`.split(/\s+/)
+const qaFiles=['discovery-qa.js','health-qa.js','reset-check.js','launch.js','layout-smoke.js','settings-qa.js']
+const qa=process.argv.includes('--qa')&&qaFiles.every(f=>fs.existsSync(f))
 async function build(){
  if(process.platform!=='darwin'||process.arch!=='arm64')throw Error('Build on an Apple silicon Mac with native Node.js.')
  const {packager}=await import('@electron/packager')
