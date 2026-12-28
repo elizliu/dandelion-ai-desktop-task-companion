@@ -8,15 +8,27 @@ A deadline and the day you need to start are often different. Give an essay a du
 
 **0.3.0 · Apple silicon Mac source beta · Dot connection required**
 
+## Watch the setup walkthrough
+
+[![Watch the DandeLion v0.3.0 walkthrough](docs/onboarding-poster.jpg)](https://github.com/elizliu/dandelion-ai-desktop-task-companion/releases/download/v0.3.0/DandeLion-onboarding-v0.3.0-Return.mp4)
+
+[Watch or download the video (MP4)](https://github.com/elizliu/dandelion-ai-desktop-task-companion/releases/download/v0.3.0/DandeLion-onboarding-v0.3.0-Return.mp4) · [Source beta v0.3.0](https://github.com/elizliu/dandelion-ai-desktop-task-companion/releases/tag/v0.3.0)
+
+The video shows how to build the app, connect a compatible private Dot task store, and use the desktop companion. The Dot conversation is illustrative and the app uses fictional tasks. Pairing with another live Dot account has not been verified.
+
 ![Overview with fictional tasks and assessments](docs/overview.png)
 
 ## Try it on your Mac
 
-Before building, make sure your Dot can use a private task store you control. You need a compatible connected-Mac file bridge or HTTPS adapter. A dashboard link alone won’t work. Read [the setup guide](CONNECT.md) first.
+**Before you start:** Apple silicon Mac, macOS 13.5 or later, native [Node.js 24](https://nodejs.org/en/download) with npm, and Apple's Command Line Tools. Your Dot needs a compatible private task store you control, through a connected-Mac file bridge or private HTTPS adapter. A dashboard link alone does not work. Read [CONNECT.md](CONNECT.md) before building. Review the source before running it.
 
-Use macOS 13.5 or later on Apple silicon, native [Node.js 24](https://nodejs.org/en/download) with npm, and Apple’s Command Line Tools. The first build downloads Electron. Review the source before running it.
+### 1. Download and extract
 
-On the [Releases page](https://github.com/elizliu/dandelion-ai-desktop-task-companion/releases), open v0.3.0 and download **Source code (zip)**. Extract the archive, open Terminal in the extracted folder, then run
+Open [DandeLion v0.3.0](https://github.com/elizliu/dandelion-ai-desktop-task-companion/releases/tag/v0.3.0). Under **Assets**, choose **Source code (zip)**. Extract the archive into a folder.
+
+### 2. Build and open DandeLion
+
+Open Terminal in the extracted folder. Run each command and wait for it to finish.
 
 ```sh
 npm ci
@@ -26,16 +38,19 @@ npm run test:app
 open build/release/DandeLion-darwin-arm64/DandeLion.app
 ```
 
-The build checks its local ad hoc signature. It has no Apple Developer ID signature or notarization. Build from reviewed source for this preview. If macOS blocks a launch, keep its protections enabled. Do not bypass Gatekeeper. You can copy the locally built app to Applications after checking for an existing copy.
+The first build downloads Electron. The build checks its local ad hoc signature. It has no Apple Developer ID signature or notarization. If macOS blocks a launch, keep its protections enabled; do not bypass Gatekeeper. You can copy the locally built app to Applications after checking for an existing copy.
 
-## Connect your Dot
+### 3. Connect your Dot
 
-Dot is the AI assistant you use in your own account. DandeLion reads a private task list that Dot can maintain. There’s no built-in Dot sign-in.
+Dot is the AI assistant you use in your own account. There is no built-in Dot sign-in.
 
-1. Choose **Connect my Dot → Local bridge → Copy bridge prompt**. Open your own Dot chat, press **⌘V**, and send. Attach [CONNECT.md](CONNECT.md) from the project folder if asked. Never paste credentials into chat.
-2. Confirm which private list to use. Start with fictional data. Wait for Dot to create the private file exchange on your Mac and report its store ID, record count and update time.
-3. Return to the lion, choose **Test local files**, and compare those details. If they match, choose **Connect local bridge**. If the test fails, [check the setup guide](CONNECT.md#first-connection-on-a-mac) and retry. A trusted private HTTPS adapter is available under **Private HTTPS store**.
-4. **Local bridge connected** means the app read the files. Choose **View tasks**. Ask Dot for a fictional update and check it under **Settings → Dot settings → Sync now**. Verify writeback separately before relying on it. This beta has been tested with a synthetic bridge. A live connection to another Dot account has not been verified.
+1. In DandeLion, choose **Connect my Dot → Local bridge → Copy bridge prompt**. Open your own Dot chat, press **⌘V**, and send. Attach [CONNECT.md](CONNECT.md) from the extracted folder if asked. Never paste credentials into chat.
+2. Confirm which private list to use. Start with fictional data. Wait for Dot to prepare the private file exchange and report its store ID, record count and update time.
+3. Return to DandeLion and choose **Test local files**. Compare the ID, count and time. If they match, choose **Connect local bridge**. If the test fails, [check CONNECT.md](CONNECT.md#first-connection-on-a-mac) before retrying. A trusted private HTTPS adapter is available in **Private HTTPS store**.
+
+### 4. Verify the connection
+
+When the app reports **Local bridge connected**, choose **View tasks**. Ask Dot for a fictional update in your test store, then choose **Settings → Dot settings → Sync now** to see it. Verify writeback separately before relying on it. The app has been tested against a synthetic bridge; a live connection to another Dot account has not been verified.
 
 Drag the lion to a convenient spot. The ♌︎ menu can reset the lion’s position, show the list or quit the app. Closing the list leaves the companion running.
 
