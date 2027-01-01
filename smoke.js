@@ -28,6 +28,55 @@ module.exports=async(pet,panel,app)=>{
   assert(await ui("$('#discoveries').open&&$('#newList').textContent.includes('Fictional newly discovered task')"))
   await ui("$('#seenNew').click()");await wait(150)
   assert(await ui("!state.newCount&&!$('#discoveries').open"))
+  // Debriefs use the temporary profile and fictional bridge created above.
+  const setNote=(selector,value)=>ui(`(()=>{
+    const field=$( ${JSON.stringify(selector)} )
+    field.value=${JSON.stringify(value)}
+    field.dispatchEvent(new Event(field.tagName==='SELECT'?'change':'input',{bubbles:true}))
+  })()`)
+  const until=async predicate=>{
+    for(let n=0;n<75;n++){if(await ui(predicate))return;await wait(40)}
+    throw Error('Debrief state did not settle: '+predicate)
+  }
+  const saveNote=async()=>{
+    await ui("$('#confirmed').click();$('#saveNote').click()")
+    await until("!$('#noteBrowser').hidden")
+  }
+  await ui("$('#debriefs').click()")
+  assert(await ui("$('#notes').open&&!$('#noteEmpty').hidden"))
+  for(const [title,date,name] of [['Test Alpha','2025-07-02','Test Attendee, A'],['Test Beta','2025-07-04','Tést B']]){
+    await ui("$('#newNote').click()")
+    await setNote('#noteForm [name=title]',title)
+    await setNote('#noteForm [name=date]',date)
+    await setNote('#personEntry',name)
+    await ui("$('#addPerson').click()")
+    if(title==='Test Alpha'){
+      await setNote('#noteForm [name=commitments]','Review sample plan')
+      await setNote('#noteForm [name=status]','completed')
+    }
+    await saveNote()
+  }
+  assert(await ui("$('.eventText strong').textContent==='Test Beta'"))
+  await setNote('#noteOrder','oldest')
+  assert(await ui("$('.eventText strong').textContent==='Test Alpha'"))
+  await setNote('#noteQuery','Attendee PLAN')
+  assert(await ui("$('#events').childElementCount===1&&$('.eventMatch').textContent.includes('sample plan')"))
+  await setNote('#noteStatus','pending')
+  assert(await ui("!$('#noteEmpty').hidden"))
+  await ui("$('#resetNotes').click();$('#newNote').click();$('#personEntry').focus()")
+  await setNote('#personEntry','test b')
+  assert(await ui("$('#recentPeople').textContent==='Tést B'"))
+  await ui("for(const key of ['ArrowDown','Enter'])$('#personEntry').dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}))")
+  assert(await ui("$('.personChip span').textContent==='Tést B'"))
+  await ui("$('#shared').click();$('#personEntry').focus()")
+  assert(await ui("!$('#personChips').childElementCount&&!$('#recentPeople').childElementCount"))
+  await ui("$('#shared').click()")
+  assert(await ui("$('.personChip span').textContent==='Tést B'"))
+  await ui("$('#cancelNote').click();$('#closeNotes').click()")
+  const saved=JSON.parse(fs.readFileSync(path.join(app.getPath('userData'),'tasks.json'),'utf8'))
+  assert.deepEqual(saved.notes.map(n=>n.people).sort(),['Test Attendee, A','Tést B'])
+  await assert.rejects(ui("desk.call('note',{cloud:true,store:'unrelated',record:{}})"),/Reopen the current store/)
+  console.log('PASS Debriefs search, date order, status, keyboard tags, store isolation and local persistence')
   await ui("desk.call('disconnect')");await wait(150)
   assert(await ui("state.started&&!state.connection.connected&&state.tasks.length===2"))
   console.log('PASS isolated source-beta first launch, mandatory Dot pairing, quiet baseline, clock-skew discovery popup, dismiss/reopen and disconnected cache')

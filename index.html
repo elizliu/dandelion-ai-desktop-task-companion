@@ -81,22 +81,71 @@
 <p>This permanently removes your pending edit from this Mac. Dot’s version stays unchanged.</p>
 <button class="primary" id="keepEdit" autofocus>Keep pending</button><button id="discardEdit">Discard my edit</button>
 </dialog>
-<dialog id="notes"><h2>Private debriefs</h2>
-<p>Record only what you can confirm. Notes never create tasks or send messages.</p>
-<div id="events"></div><button id="newNote">+ Add debrief</button> <button id="closeNotes">Back</button>
-<form id="noteForm" hidden>
-<label>Event<input name="title" required maxlength="200"></label>
-<div class="pair"><label>Date<input name="date" required type="date"></label><label>Status<select name="status"><option value="pending">Pending</option><option value="completed">Completed</option><option value="skipped">Skipped</option></select></label></div>
-<label>People<input name="people" maxlength="5000"></label>
-<label>Note<textarea name="note" maxlength="5000"></textarea></label>
-<label>Takeaways<textarea name="takeaways" maxlength="5000"></textarea></label>
-<label>Commitments<textarea name="commitments" maxlength="5000"></textarea></label>
-<label>Uncertain details<textarea name="uncertainty" maxlength="5000"></textarea></label>
-<label><input type="checkbox" id="shared"> Sync with my connected private store</label>
-<label>Linked follow-ups<select multiple size="3" name="taskIds"></select></label>
-<p>Hold Command to select several tasks. Only tasks in the same store are available.</p>
-<label><input required type="checkbox" id="confirmed"> I confirm these details</label>
-<p id="noteError" role="alert"></p>
-<button class="primary">Save</button><button id="cancelNote" type="button">Cancel</button><button type="button" id="deleteNote">Delete</button>
+<dialog id="notes" aria-labelledby="notesTitle">
+<div id="noteBrowser">
+ <div class="noteBar">
+  <h2 id="notesTitle">Debriefs</h2><span id="noteCount" role="status"></span>
+  <button type="button" class="primary" id="newNote"><span aria-hidden="true">＋</span> New debrief</button>
+  <button type="button" id="closeNotes" aria-label="Close debriefs" title="Close debriefs">×</button>
+ </div>
+ <div class="noteTools">
+  <label class="noteSearch">
+   <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.7"/><path d="m13 13 4.4 4.4"/></svg>
+   <input type="search" id="noteQuery" aria-label="Search debriefs" placeholder="Search people, events or notes" autocomplete="off" spellcheck="false" autofocus>
+  </label>
+  <select id="noteStatus" aria-label="Filter by status"><option value="">All statuses</option><option value="pending">Pending</option><option value="completed">Completed</option><option value="skipped">Skipped</option></select>
+  <select id="noteOrder" aria-label="Sort by date"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select>
+ </div>
+ <div id="events" role="region" aria-label="Debrief results"></div>
+ <div id="noteEmpty" hidden>
+  <h3></h3><p></p><button id="resetNotes" type="button">Clear filters</button>
+ </div>
+</div>
+<form id="noteForm" hidden autocomplete="off">
+ <div class="noteBar">
+  <button type="button" id="cancelNote" aria-label="Cancel and return to debriefs" title="Cancel and return to debriefs">‹</button>
+  <h2 id="editNoteTitle">New debrief</h2>
+  <label id="noteTarget"><input type="checkbox" id="shared"> Sync with Dot</label>
+  <span id="noteStore"></span>
+ </div>
+ <div id="noteFields">
+  <p id="storeHint" hidden role="status"></p>
+  <div class="noteBasics">
+   <label>Event<input name="title" required maxlength="200" placeholder="Meeting or conversation"></label>
+   <label>Date<input name="date" required type="date"></label>
+   <label>Status<select name="status"><option value="pending">Pending</option><option value="completed">Completed</option><option value="skipped">Skipped</option></select></label>
+  </div>
+  <div class="notePeople">
+   <div class="noteLine"><label id="peopleLabel" for="personEntry">People</label><button type="button" id="peopleMode">Edit as text</button></div>
+   <div id="peopleBox">
+    <span id="personChips"></span>
+    <input id="personEntry" placeholder="Type a name, then press Return" aria-describedby="peopleHint" role="combobox" aria-expanded="false" aria-controls="recentPeople" aria-autocomplete="list" autocomplete="off" spellcheck="false">
+    <button id="addPerson" type="button" aria-label="Add attendee">Add</button>
+   </div>
+   <textarea name="people" id="peopleRaw" hidden rows="3" aria-describedby="peopleHint"></textarea>
+   <div id="peopleHint"></div>
+   <div id="personMenu" hidden>
+    <div id="historyLabel"></div>
+    <div role="listbox" id="recentPeople" aria-labelledby="historyLabel"></div>
+   </div>
+   <span id="peopleLive" class="noteSR" role="status"></span>
+  </div>
+  <label>Notes<textarea name="note" maxlength="5000" rows="3" placeholder="What did you discuss?"></textarea></label>
+  <div class="notePair">
+   <label>Takeaways<textarea name="takeaways" maxlength="5000" rows="2"></textarea></label>
+   <label>Commitments<textarea name="commitments" maxlength="5000" rows="2"></textarea></label>
+  </div>
+  <label>Uncertain details<textarea name="uncertainty" maxlength="5000" rows="2"></textarea></label>
+  <label>Linked follow-ups<select multiple size="3" name="taskIds" aria-describedby="followHint"></select></label>
+  <p id="followHint">Hold Command to select more than one. Only tasks in this store are shown.</p>
+  <p>Saving a debrief never creates tasks or sends messages.</p>
+ </div>
+ <div class="noteActions">
+  <p id="noteError" role="alert"></p>
+  <button type="button" id="deleteNote">Delete</button>
+  <label><input required type="checkbox" id="confirmed"> I confirm these details</label>
+  <button class="primary" id="saveNote">Save debrief</button>
+ </div>
 </form></dialog>
+
 <output hidden></output></main><script src="animation.js"></script><script src="brief.js"></script><script src="setup.js"></script><script src="notes.js"></script><script src="horizon.js"></script><script src="ui.js"></script></body></html>

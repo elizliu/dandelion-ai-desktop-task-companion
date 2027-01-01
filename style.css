@@ -151,11 +151,134 @@ article.finished>button:first-child{color:#366d57;opacity:1;font-size:14px}
 #dot p{overflow-wrap:anywhere}
 #dot button:disabled{opacity:.45}
 
-#notes{max-height:490px;overflow:auto;background:#fffdf6;color:#1e4059;width:400px}
-#events button{display:block;text-align:left;overflow-wrap:anywhere}
+/* Debriefs share the app's type, palette and focus treatment. */
 #debriefs{color:#205675;font-size:11px;text-decoration:underline;padding:0}
-#notes label{display:block;margin:6px 0}
-#noteError{color:#8c3100}
+#notes{
+ --note-ink:#213f55;--muted:#506b7d;--line:#d2dedf;--button:#264e6a;
+ width:min(606px,calc(100vw - 28px));max-width:calc(100vw - 16px);
+ height:min(506px,calc(100vh - 28px));max-height:calc(100vh - 16px);
+ padding:0;border:1px solid #b8ced8;border-radius:15px;
+ background:#fffdf6;color:var(--note-ink);box-shadow:0 10px 30px #193f5b26;overflow:hidden
+}
+#notes::backdrop{background:#1d3e5642}
+#noteBrowser,#noteForm{display:flex;height:100%;min-width:0;flex-direction:column}
+#notes .noteBar,.noteLine,.noteActions{display:flex;align-items:center;gap:11px;flex:none}
+#notes .noteBar{padding:17px 21px 14px}
+#notes h2{margin:0;font:normal 27px/1.2 Georgia,serif;color:#183d59}
+#notes button{border-radius:7px;line-height:1.25;font-weight:500}
+#notes button:disabled{opacity:.55;cursor:default}
+#notes :is(button,input,textarea,select):focus-visible{outline:2px solid #497b99;outline-offset:2px}
+#notes .primary{padding:9px 14px;background:var(--button);color:white}
+#notes .primary:hover{background:#173d59}
+#newNote{margin-left:auto;white-space:nowrap}
+#newNote span{font-size:15px;line-height:1;vertical-align:-1px;margin-right:2px}
+#notes :is(#closeNotes,#cancelNote){font:25px/28px -apple-system,sans-serif;color:var(--muted);padding:0;width:30px;height:30px}
+#notes :is(#closeNotes,#cancelNote):hover{background:#e5eff1}
+#notes #cancelNote{font:32px/.72 Georgia,serif;text-align:center;padding-bottom:6px;background:#e6eff2}
+#noteCount{font-size:12px;color:var(--muted);padding-top:5px}
+#notes label{margin:0;min-width:0;font-size:12px;font-weight:550;color:#34586f}
+#notes :is(input:not([type=checkbox]),select,textarea){
+ border-radius:7px;border:1px solid #c6d6dd;background:#fffefa;color:var(--note-ink);
+ margin-top:5px;padding:7px 9px;font:normal 13px/1.4 -apple-system,sans-serif;min-width:0
+}
+#notes input::placeholder,#notes textarea::placeholder{color:#637b89}
+#notes :is(input:not([type=checkbox]),select:not([multiple])){height:34px}
+#notes textarea{resize:vertical;min-height:50px}
+#notes input[type=checkbox]{accent-color:#285778;margin:0 5px 0 0;vertical-align:-2px}
+#notes .noteTools{display:grid;grid-template-columns:minmax(0,1fr) 120px 119px;gap:8px;padding:0 22px 15px;border-bottom:1px solid #d8e1df}
+#notes .noteTools :is(input,select){margin:0}
+#notes .noteSearch{position:relative}
+#notes .noteSearch svg{width:17px;height:17px;stroke:#587489;fill:none;stroke-width:1.6;stroke-linecap:round;position:absolute;left:10px;top:9px;pointer-events:none}
+#notes #noteQuery{padding-left:33px}
+#events,#noteFields{overflow:auto;overscroll-behavior:contain;min-height:0;scroll-padding:8px}
+#events{padding:4px 21px 12px}
+#notes .eventRow{display:grid;grid-template-columns:62px minmax(0,1fr) max-content;align-items:center;
+ gap:15px;width:100%;padding:12px 10px;text-align:left;border-radius:0;font-weight:400;position:relative}
+#notes .eventRow+.eventRow{border-top:1px solid #e1e6e3}
+#notes .eventRow:hover{background:#edf4f5;color:var(--note-ink)}
+#notes .eventRow:focus-visible{outline-offset:-2px}
+.eventDate{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-right:1px solid var(--line);padding-right:11px}
+.eventDate span{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:#48667b;font-weight:600}
+.eventDate strong{font:normal 23px/1.1 Georgia,serif;color:#1d405b;font-variant-numeric:tabular-nums}
+.eventDate small{color:var(--muted);font-size:11px}
+.eventText,.eventSide{display:grid;gap:5px;min-width:0}
+.eventText strong,.eventNames{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.eventText strong{font-size:14px;font-weight:600;color:#193e5a}
+.eventNames{color:var(--muted);font-size:12px}
+.eventSide{text-align:right;justify-items:end}
+.eventSide small{color:var(--muted);font-size:11px}
+.eventStatus{font-size:12px;font-weight:500;color:#566f7f}
+.eventStatus:before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:#78909e;vertical-align:2px;margin-right:6px}
+.eventStatus[data-status=pending]{color:#835122}
+.eventStatus[data-status=pending]:before{background:#c0863f}
+.eventStatus[data-status=completed]{color:#306655}
+.eventStatus[data-status=completed]:before{background:#53937d}
+#noteEmpty{text-align:center;overflow:auto;padding:22px;margin-block:auto}
+#noteEmpty h3{font:22px Georgia,serif;margin:0 0 7px}
+#noteEmpty p{color:var(--muted);font-size:13px}
+#resetNotes{background:#e6eff2;margin-top:6px;color:#254f69}
+#notes #noteForm .noteBar{border-bottom:1px solid var(--line)}
+#notes #editNoteTitle{font-size:23px}
+#noteTarget,#noteStore{margin-left:auto!important;color:var(--muted);font-size:12px}
+#noteFields{padding:15px 22px;display:flex;flex-direction:column;gap:13px;flex:1}
+#noteFields>*{flex:none;min-width:0}
+.noteBasics,.notePair{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) 142px 124px}
+.notePair{grid-template-columns:repeat(2,minmax(0,1fr))}
+#noteFields p,#peopleHint{font-size:12px;font-weight:400;color:var(--muted);margin:0}
+#noteFields #followHint{margin:-6px 0 0}
+#peopleHint{margin-top:5px;font-size:11.5px;line-height:1.35}
+#notes #peopleMode{margin-left:auto;padding:2px 0;color:#2d6283;font-size:12px}
+#peopleMode:hover{text-decoration:underline}
+#peopleBox{margin-top:4px;display:flex;gap:5px;flex-wrap:wrap;align-items:center;min-height:36px;padding:4px 6px;
+ background:#fffefa;border:1px solid #c6d6dd;border-radius:7px}
+#peopleBox:focus-within{border-color:#497b99;box-shadow:0 0 0 1px #497b99}
+#personChips{display:contents}
+#notes .personChip{background:#e3eef2;padding:5px 7px;max-width:100%;display:flex;align-items:center;
+ gap:6px;font-size:12px;font-weight:500;color:#224a65;text-align:left}
+.personChip span:first-child{white-space:pre-wrap;overflow-wrap:anywhere}
+#notes .personChip:hover{background:#d4e6ec}
+#notes #personEntry{flex:1;min-width:min(142px,100%);width:auto;padding:2px 4px;height:25px;margin:0;border:none;outline:none}
+#notes #addPerson{padding:4px 7px;font-size:12px;color:#205577}
+#personMenu{margin-top:6px;padding:6px;background:#f0f5f6;border-radius:8px}
+#historyLabel{font-size:11px;color:#446379;padding:2px 7px 4px}
+#recentPeople{max-height:115px;overflow:auto;overscroll-behavior:contain}
+#recentPeople [role=option]{padding:7px;cursor:pointer;overflow-wrap:anywhere;white-space:pre-wrap;border-radius:5px}
+#recentPeople [aria-selected=true],#recentPeople [role=option]:hover{background:#d5e6ee;color:#163d59}
+#notes .noteActions{padding:12px 22px;border-top:1px solid var(--line);flex-wrap:wrap;gap:9px 14px}
+#notes .noteActions label{margin-left:auto;font-weight:400}
+#noteError{color:#913d33;font-size:12px;flex-basis:100%;margin:0;max-height:3em;overflow:auto}
+#noteError:empty{display:none}
+#notes #deleteNote{color:#933f30;padding-inline:0;text-decoration:underline;text-underline-offset:3px}
+.noteSR{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+@media(max-width:540px){
+ #notes .noteBar{padding:13px 12px 10px;gap:7px}
+ #notes h2{font-size:23px}
+ #noteCount{display:none}
+ #notes .noteTools{grid-template-columns:1fr 1fr;padding:0 14px 12px}
+ #notes .noteSearch{grid-column:1/-1}
+ #noteFields,#events{padding-inline:13px}
+ #notes .eventRow{grid-template-columns:40px minmax(0,1fr) max-content;gap:9px;padding:11px 3px}
+ .eventDate{padding-right:6px}
+ .eventText strong{font-size:13px}
+ .noteBasics{grid-template-columns:1.1fr 1fr}
+ .noteBasics label:first-child{grid-column:1/-1}
+ .notePair{grid-template-columns:1fr}
+ #notes .noteActions{padding:9px 12px;gap:8px}
+ #notes .noteActions label{font-size:11px}
+ #notes .primary{padding:8px 10px}
+}
+@media(max-height:405px){
+ #notes .noteBar{padding-block:8px}
+ #notes .noteTools{padding-bottom:8px}
+ #notes .noteActions{padding-block:7px}
+ #notes .eventRow{padding-block:8px}
+ #noteFields{padding-block:10px;gap:9px}
+ #recentPeople{max-height:65px}
+}
+#notes .eventMatch{font-size:12px;color:#3a5a70;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#notes .eventMatch span{font-weight:600;color:#365e79}
+#storeHint{margin:0;color:var(--muted);font-size:12px}
+@media(max-height:370px){#notes .eventRow{padding-block:9.5px}}
 
 #prefs summary{cursor:pointer;color:#205675;margin:10px 0}
 #prefs #watchOn{background:#254c66;border-radius:4px}

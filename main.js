@@ -213,7 +213,12 @@ ipcMain.handle('desk',async (e,a,v)=>{
  if(![pet.webContents,panel.webContents].includes(e.sender))return
  if(!seededQA&&!dot.paired()&&!['get','toggle','start','move','stop','hide','testBridge','connectBridge','test','forgetTest','connect'].includes(a))throw Error('Connect your Dot store first')
  switch(a){
- case 'note':if(e.sender===panel.webContents)dot.note(v);break
+ case 'note':
+   if(e.sender===panel.webContents){
+     if(v.cloud&&(!v.store||v.store!==s.dot?.store))throw Error('Reopen the current store')
+     dot.note(v)
+   }
+   break
  case 'started':if(dot.active()&&s.dot?.last){s.started=true;save();update()}break
  case 'importReview':{
   if(e.sender!==panel.webContents)return
